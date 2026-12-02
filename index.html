@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#3b6fe0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="교사 책상" />
+<meta name="referrer" content="no-referrer" />
+<title>나의 교사 책상</title>
+<script>
+  // ===================== ✏️ 선생님이 고칠 곳 =====================
+  // 구글 클라우드 콘솔에서 만든 「웹 애플리케이션(폰 페이지)」 클라이언트 ID
+  const WEB_CLIENT_ID = '802844077772-i8v8ofdb56lu0joee7mpdbmk3gn1sobq.apps.googleusercontent.com'
+  // 업무 구분: PC 앱의 cats.js와 같은 순서로 맞춰 주세요
+  const CATS = ['수업', '담임', '행정', '행사', '연구', '기안', '품의']
+  // ================================================================
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="gisReady()" onerror="gisFail()"></script>
+<style>
+  :root { --accent: #3b6fe0; --soft: #e9f0fd; --line: #e3e8ef; --muted: #6b7487; --bad: #d9443a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #f4f6fa; color: #1d2433; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; font-size: 15px; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--accent); color: white; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; display: flex; align-items: center; gap: 8px; }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  header .st { font-size: 12px; opacity: 0.9; }
+  header button { background: rgba(255,255,255,0.2); color: white; border: 0; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; }
+  main { padding: 12px; max-width: 640px; margin: 0 auto; }
+  .card { background: white; border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .card h2 { font-size: 15px; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 4px 0; line-height: 1.6; }
+  .warn { color: #b26a00; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  input, select, textarea { font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: white; width: 100%; }
+  .row input, .row select { width: auto; }
+  .row input.grow { width: 100%; }
+  button { font: inherit; cursor: pointer; }
+  .primary { background: var(--accent); color: white; border: 0; border-radius: 10px; padding: 10px 14px; font-size: 15px; }
+  .primary:disabled { background: #c5ccd8; }
+  .ghost { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .del { background: none; border: 0; font-size: 18px; padding: 4px 6px; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px solid #eef1f5; }
+  ul.list li:last-child { border-bottom: 0; }
+  .done .txt { text-decoration: line-through; color: #a3aab8; }
+  .cat { font-size: 11.5px; background: var(--soft); color: var(--accent); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+  .due { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .due.over { color: var(--bad); font-weight: bold; }
+  .due.today { color: #e07b00; font-weight: bold; }
+  .chk { width: 22px; height: 22px; flex: none; }
+  .empty { color: #a3aab8; font-size: 13.5px; padding: 6px 0; }
+  .tt { display: grid; grid-template-columns: 46px 1fr; gap: 4px 10px; font-size: 14.5px; }
+  .tt .p { color: var(--muted); }
+  .tt .now { color: var(--accent); font-weight: bold; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; display: flex; background: white; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; border: 0; background: none; padding: 9px 0 8px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav button b { font-size: 19px; font-weight: normal; }
+  nav button.on { color: var(--accent); font-weight: bold; }
+  .seg { display: flex; background: #eef1f5; border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: 0; background: none; border-radius: 8px; padding: 8px; }
+  .seg button.on { background: white; color: var(--accent); font-weight: bold; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+  .stu { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+  .stu button { border: 1px solid var(--line); background: white; border-radius: 10px; padding: 10px 4px; text-align: center; line-height: 1.3; }
+  .stu button small { display: block; font-size: 12px; color: var(--muted); }
+  .stu .k-결석 { background: #fde7e5; border-color: #f3b2ab; }
+  .stu .k-지각 { background: #fff1d6; border-color: #f2cf86; }
+  .stu .k-조퇴 { background: #e6f0ff; border-color: #a9c4f5; }
+  .stu .k-결과 { background: #efe6ff; border-color: #c8b1f2; }
+  .memo { border-radius: 12px; padding: 8px; margin-bottom: 8px; }
+  .memo textarea { border: 0; background: transparent; resize: vertical; min-height: 70px; padding: 4px; }
+  .memo .row { justify-content: flex-end; }
+  .note { padding: 10px 2px; border-bottom: 1px solid #eef1f5; }
+  .note .meta { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .note p { margin: 4px 0 0; white-space: pre-wrap; line-height: 1.6; }
+  .center { text-align: center; padding: 40px 16px; }
+  .center .primary { padding: 12px 22px; font-size: 16px; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); background: #263247; color: white; border-radius: 10px; padding: 9px 14px; font-size: 13.5px; z-index: 9; max-width: 90%; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 나의 교사 책상</h1>
+  <span class="st" id="st"></span>
+  <button id="reload" hidden>새로고침</button>
+</header>
+<main id="main"></main>
+<nav id="nav" hidden></nav>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+  'use strict'
+  // ---------- 작은 도우미 ----------
+  const $ = (s) => document.querySelector(s)
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+  const pad = (n) => String(n).padStart(2, '0')
+  const dkey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` // 2026-12-02
+  const today = () => dkey(new Date())
+  const DAYS = ['월', '화', '수', '목', '금']
+  const KINDS = ['결석', '지각', '조퇴', '결과']
+  const REASONS = ['질병', '미인정', '기타', '출석인정']
+  const NOTE_TYPES = ['상담', '생활', '학습', '칭찬', '기타']
+  const COLORS = ['#fff6a8', '#ffd9e2', '#d6f0ff', '#d9f5d6']
+  const DEFAULT_BELLS = { periods: [['08:50','09:35'],['09:45','10:30'],['10:40','11:25'],['11:35','12:20'],['13:10','13:55'],['14:05','14:50'],['15:00','15:45']].map(([start, end]) => ({ start, end })), lunch: { start: '12:20', end: '13:10' } }
+  const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
+  function daysLeft(date) { const t = new Date(date + 'T00:00'); const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((t - n) / 86400000) }
+  function dueLabel(due) {
+    if (!due) return ''
+    const n = daysLeft(due)
+    if (n < 0) return `<span class="due over">${-n}일 지남</span>`
+    if (n === 0) return `<span class="due today">오늘</span>`
+    if (n === 1) return `<span class="due">내일</span>`
+    return `<span class="due">${due.slice(5).replace('-', '/')} · D-${n}</span>`
+  }
+  const dateText = (k) => { const d = new Date(k + 'T00:00'); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})` }
+  const catTag = (c) => (c ? `<span class="cat">${esc(c)}</span>` : '')
+  function toast(msg, ms = 1800) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms) }
+  const setSt = (s) => ($('#st').textContent = s)
+
+  // ---------- 구글 로그인 (출입증은 1시간짜리, 이 화면 안에만 보관) ----------
+  const SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
+  let tokenClient = null
+  let token = null
+  let tokenUntil = 0
+  let waiting = null
+
+  function gisFail() { showCenter('구글 로그인 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.') }
+  function gisReady() {
+    if (WEB_CLIENT_ID.includes('여기에')) {
+      showCenter('index.html 맨 위의 WEB_CLIENT_ID에 「폰 페이지」 클라이언트 ID를 넣어 주세요.')
+      return
+    }
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: WEB_CLIENT_ID,
+      scope: SCOPE,
+      callback: (resp) => {
+        const w = waiting; waiting = null
+        if (resp.error) return w?.reject(new Error('로그인을 하지 않았어요.'))
+        if (!google.accounts.oauth2.hasGrantedAllScopes(resp, SCOPE)) return w?.reject(new Error('구글 로그인 창에서 「Google Drive의 앱 구성 데이터」에 체크해 주세요.'))
+        token = resp.access_token
+        tokenUntil = Date.now() + (Number(resp.expires_in) - 60) * 1000
+        w?.resolve(token)
+      },
+      error_callback: (err) => { const w = waiting; waiting = null; w?.reject(new Error(err.type === 'popup_closed' ? '로그인 창을 닫았어요.' : '로그인 창을 열지 못했어요. 팝업 차단을 확인해 주세요.')) }
+    })
+    showLogin()
+  }
+  function askToken() {
+    return new Promise((resolve, reject) => { waiting = { resolve, reject }; tokenClient.requestAccessToken({ prompt: '' }) })
+  }
+  async function getToken() {
+    if (token && Date.now() < tokenUntil) return token
+    throw Object.assign(new Error('로그인 시간이 지났어요.'), { relogin: true })
+  }
+
+  // ---------- 드라이브 (PC 앱과 같은 desk-data.json) ----------
+  const FILE = 'desk-data.json'
+  let fileId = null
+  async function api(url, opt = {}) {
+    const res = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + (await getToken()), ...(opt.headers || {}) } })
+    if (res.status === 401) { token = null; throw Object.assign(new Error('로그인 시간이 지났어요.'), { relogin: true }) }
+    if (!res.ok) {
+      const b = await res.json().catch(() => ({}))
+      throw new Error(`드라이브 응답 ${res.status} ${b.error?.errors?.[0]?.reason || ''}`)
+    }
+    return res
+  }
+  async function findFile() {
+    if (fileId) return fileId
+    const q = encodeURIComponent(`name='${FILE}'`)
+    const r = await api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)&orderBy=modifiedTime%20desc`)
+    fileId = (await r.json()).files[0]?.id || null
+    return fileId
+  }
+  async function download() {
+    const id = await findFile()
+    if (!id) return { app: 'my-desk-sync', v: 1, keys: {} }
+    const doc = await (await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json()
+    if (doc.app !== 'my-desk-sync') throw new Error('드라이브의 기록 모양이 이상해요.')
+    return doc
+  }
+  async function upload(doc) {
+    const text = JSON.stringify(doc)
+    const id = await findFile()
+    if (id) {
+      await api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: text })
+    } else {
+      const b = 'desk' + Date.now()
+      const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: FILE, parents: ['appDataFolder'] })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${b}--`
+      const r = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body })
+      fileId = (await r.json()).id
+    }
+  }
+
+  // ---------- 기록 ----------
+  let doc = null
+  const val = (k, fallback) => { const v = doc?.keys?.[k]?.value; return v === undefined || v === null ? fallback : v }
+
+  async function load() {
+    setSt('불러오는 중…')
+    try {
+      doc = await download()
+      setSt('✅ ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }))
+      render()
+    } catch (err) { handleErr(err) }
+  }
+
+  // 고치기: 드라이브에서 최신을 받고 → 그 위에 고치고 → 올리기 (PC에서 고친 걸 덮어쓰지 않게)
+  let saving = Promise.resolve()
+  function save(key, fallback, change, msg = '저장했어요') {
+    saving = saving.then(async () => {
+      setSt('저장 중…')
+      try {
+        const fresh = await download()
+        const cur = fresh.keys[key]?.value ?? fallback
+        fresh.keys[key] = { t: Date.now(), value: change(JSON.parse(JSON.stringify(cur))) }
+        fresh.savedAt = new Date().toISOString()
+        await upload(fresh)
+        doc = fresh
+        setSt('✅ 저장됨')
+        toast(msg + ' · PC에는 1분 안에 반영돼요')
+        render()
+      } catch (err) { handleErr(err) }
+    })
+    return saving
+  }
+
+  function handleErr(err) {
+    if (err.relogin) { setSt(''); showLogin('로그인 시간(1시간)이 지났어요. 다시 로그인해 주세요.'); return }
+    setSt('❌ 오류')
+    toast('❌ ' + err.message, 4000)
+  }
+
+  // ---------- 화면 ----------
+  let tab = 'today'
+  let unlocked = false
+  let stuMode = 'att'
+  let attDate = today()
+  let attReason = '질병'
+  let stuSel = null
+  let evDate = today()
+
+  function showCenter(msg) {
+    $('#nav').hidden = true; $('#reload').hidden = true
+    $('#main').innerHTML = `<div class="card center"><p class="hint">${esc(msg)}</p></div>`
+  }
+  function showLogin(msg = '') {
+    $('#nav').hidden = true; $('#reload').hidden = true
+    $('#main').innerHTML = `<div class="card center">
+      <p style="font-size:40px;margin:0">📚</p>
+      <h2 style="justify-content:center">PC의 「나의 교사 책상」과 같은 기록을 봐요</h2>
+      ${msg ? `<p class="hint warn">${esc(msg)}</p>` : ''}
+      <p><button class="primary" id="login">구글로 로그인</button></p>
+      <p class="hint">PC 앱에서 동기화를 켠 구글 계정으로 로그인하세요.</p>
+      <p class="hint warn">⚠️ 학생 이름 · 출결 · 누가기록이 보일 수 있어요. 다른 사람이 볼 수 있는 곳에서는 조심하세요.</p>
+    </div>`
+    $('#login').onclick = async () => {
+      try { await askToken(); $('#nav').hidden = false; $('#reload').hidden = false; await load() } catch (err) { showLogin(err.message) }
+    }
+  }
+
+  const TABS = [['today', '🏠', '오늘'], ['todo', '✅', '할 일'], ['cal', '📅', '일정'], ['memo', '📝', '메모'], ['stu', '🧑‍🎓', '학생']]
+  function renderNav() {
+    $('#nav').innerHTML = TABS.map(([id, ic, label]) => `<button data-tab="${id}" class="${tab === id ? 'on' : ''}"><b>${ic}</b>${label}</button>`).join('')
+    $('#nav').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); scrollTo(0, 0) }))
+  }
+
+  function render() {
+    if (!doc) return
+    renderNav()
+    const m = $('#main')
+    if (tab === 'today') m.innerHTML = viewToday()
+    if (tab === 'todo') m.innerHTML = viewTodo()
+    if (tab === 'cal') m.innerHTML = viewCal()
+    if (tab === 'memo') m.innerHTML = viewMemo()
+    if (tab === 'stu') m.innerHTML = viewStu()
+    bind()
+  }
+
+  // 🏠 오늘
+  function viewToday() {
+    const now = new Date(), k = today(), wd = now.getDay()
+    const bells = val('bells', DEFAULT_BELLS), tt = val('timetable', {})
+    const nowMin = now.getHours() * 60 + now.getMinutes()
+    let classes = '<p class="empty">주말이에요 🙂</p>'
+    if (wd >= 1 && wd <= 5) {
+      const rows = bells.periods.map((p, i) => {
+        const sub = tt[`${DAYS[wd - 1]}-${i + 1}`] || ''
+        const cur = nowMin >= toMin(p.start) && nowMin < toMin(p.end) ? ' now' : ''
+        return `<span class="p${cur}">${i + 1}교시</span><span class="${cur}">${esc(sub) || '<span class="empty">-</span>'} <small class="hint">${p.start}</small></span>`
+      }).join('')
+      classes = `<div class="tt">${rows}</div>`
+    }
+    const evs = val('events', []).filter((e) => e.date === k).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
+    const todos = val('todos', []).filter((t) => !t.done && t.due && daysLeft(t.due) <= 0)
+    const ddays = val('ddays', []).filter((d) => daysLeft(d.date) >= 0 && daysLeft(d.date) <= 7)
+    const meal = val('meals', {})[k.replace(/-/g, '')]
+    return `
+      <div class="card"><h2>📆 ${dateText(k)}</h2>${classes}</div>
+      <div class="card"><h2>📅 오늘 일정</h2>${evs.length ? `<ul class="list">${evs.map((e) => `<li>${catTag(e.cat)}<span class="grow">${esc(e.text)}${e.time || e.place ? ` <small class="hint">(${esc([e.time, e.place].filter(Boolean).join(', '))})</small>` : ''}</span></li>`).join('')}</ul>` : '<p class="empty">없어요</p>'}</div>
+      <div class="card"><h2>✅ 오늘까지 할 일</h2>${todos.length ? `<ul class="list">${todos.map((t) => `<li>${catTag(t.cat)}<span class="grow">${esc(t.text)}</span>${dueLabel(t.due)}</li>`).join('')}</ul>` : '<p class="empty">없어요</p>'}</div>
+      ${ddays.length ? `<div class="card"><h2>⏳ D-Day</h2><ul class="list">${ddays.map((d) => `<li><span class="grow">${esc(d.title)}</span><b>${daysLeft(d.date) === 0 ? 'D-Day' : 'D-' + daysLeft(d.date)}</b></li>`).join('')}</ul></div>` : ''}
+      <div class="card"><h2>🍚 급식</h2>${meal ? `<p style="margin:0;line-height:1.7">${meal.dishes.map((d) => esc(d.name)).join(', ')}${meal.cal ? ` <small class="hint">${esc(meal.cal)}</small>` : ''}</p>` : '<p class="empty">PC에서 받아 둔 급식이 없어요</p>'}</div>`
+  }
+
+  // ✅ 할 일
+  function viewTodo() {
+    const list = [...val('todos', [])].sort((a, b) => a.done - b.done || (a.due || '9999').localeCompare(b.due || '9999'))
+    return `<div class="card">
+      <h2>✅ 할 일</h2>
+      <form id="todoForm">
+        <input id="todoText" placeholder="할 일 입력" autocomplete="off" />
+        <div class="row" style="margin-top:6px">
+          <select id="todoCat"><option value="">분류 없음</option>${CATS.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+          <input id="todoDue" type="date" class="grow" style="flex:1" />
+          <button class="primary">추가</button>
+        </div>
+      </form>
+      <ul class="list" style="margin-top:8px">${list.map((t) => `<li class="${t.done ? 'done' : ''}">
+        <input type="checkbox" class="chk" data-toggle="${t.id}" ${t.done ? 'checked' : ''} />
+        ${catTag(t.cat)}<span class="grow txt">${esc(t.text)}</span>${t.done ? '' : dueLabel(t.due)}
+        <button class="del" data-deltodo="${t.id}" title="지우기">🗑</button></li>`).join('') || '<li class="empty">할 일이 없어요</li>'}</ul></div>`
+  }
+
+  // 📅 일정
+  function viewCal() {
+    const all = val('events', [])
+    const day = all.filter((e) => e.date === evDate).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
+    const soon = all.filter((e) => e.date > today() && daysLeft(e.date) <= 14).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
+    return `<div class="card">
+      <h2>📅 일정 <input type="date" id="evDate" value="${evDate}" style="width:auto;margin-left:auto;font-size:15px;padding:6px 8px" /></h2>
+      <form id="evForm">
+        <input id="evText" placeholder="${dateText(evDate)} 일정 내용" autocomplete="off" />
+        <div class="row" style="margin-top:6px">
+          <select id="evCat"><option value="">업무 없음</option>${CATS.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+          <input id="evTime" type="time" />
+        </div>
+        <div class="row" style="margin-top:6px"><input id="evPlace" class="grow" style="flex:1" placeholder="장소 (없어도 돼요)" /><button class="primary">추가</button></div>
+      </form>
+      <ul class="list" style="margin-top:8px">${day.map((e) => `<li>${catTag(e.cat)}<span class="grow">${esc(e.text)}${e.time || e.place ? ` <small class="hint">(${esc([e.time, e.place].filter(Boolean).join(', '))})</small>` : ''}</span><button class="del" data-delev="${e.id}" title="지우기">🗑</button></li>`).join('') || '<li class="empty">이 날은 일정이 없어요</li>'}</ul>
+    </div>
+    <div class="card"><h2>🔜 다가오는 2주</h2><ul class="list">${soon.map((e) => `<li><span class="due">${e.date.slice(5).replace('-', '/')}</span>${catTag(e.cat)}<span class="grow">${esc(e.text)}${e.time ? ` <small class="hint">${esc(e.time)}</small>` : ''}</span></li>`).join('') || '<li class="empty">없어요</li>'}</ul></div>`
+  }
+
+  // 📝 메모
+  function viewMemo() {
+    const memos = val('memos', [])
+    return `<div class="card"><h2>📝 메모 <button class="ghost" id="addMemo" style="margin-left:auto">+ 쪽지</button></h2>
+      ${memos.map((m) => `<div class="memo" style="background:${esc(m.color || '#fff6a8')}"><textarea data-memo="${m.id}" placeholder="내용을 적고 바깥을 누르면 저장돼요">${esc(m.text)}</textarea><div class="row"><button class="del" data-delmemo="${m.id}" title="지우기">🗑</button></div></div>`).join('') || '<p class="empty">메모가 없어요</p>'}
+      <p class="hint">글을 고친 뒤 바깥을 누르면 저장돼요.</p></div>`
+  }
+
+  // 🧑‍🎓 학생 (잠금)
+  function viewStu() {
+    const lock = val('lock', null)
+    if (lock && !unlocked) {
+      return `<div class="card center"><p style="font-size:36px;margin:0">🔒</p><h2 style="justify-content:center">학생 정보가 있는 화면이에요</h2>
+        <form id="lockForm"><input id="pw" type="password" placeholder="PC 앱과 같은 잠금 비밀번호" autocomplete="current-password" /><p><button class="primary">열기</button></p></form>
+        <p class="hint">다른 앱으로 갔다 오면 다시 잠겨요.</p></div>`
+    }
+    const students = [...val('students', [])].sort((a, b) => a.no - b.no)
+    const seg = `<div class="seg"><button data-seg="att" class="${stuMode === 'att' ? 'on' : ''}">출결</button><button data-seg="note" class="${stuMode === 'note' ? 'on' : ''}">누가기록</button></div>`
+    const warn = lock ? '' : '<p class="hint warn">⚠️ 잠금 비밀번호가 꺼져 있어요. PC 앱 설정에서 켜 두는 걸 권해요.</p>'
+    if (!students.length) return seg + '<div class="card"><p class="empty">명렬이 없어요. PC 앱의 「명렬 · 출결」에서 먼저 넣어 주세요.</p></div>' + warn
+    if (stuMode === 'att') {
+      const day = val('attendance', {})[attDate] || {}
+      const marked = students.filter((s) => day[s.id])
+      return seg + `<div class="card">
+        <h2>출결 <input type="date" id="attDate" value="${attDate}" style="width:auto;margin-left:auto;font-size:15px;padding:6px 8px" /></h2>
+        <div class="row" style="margin-bottom:8px"><span class="hint">새로 누를 때 사유</span><select id="attReason">${REASONS.map((r) => `<option ${r === attReason ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+        <div class="stu">${students.map((s) => { const r = day[s.id]; return `<button data-att="${s.id}" class="${r ? 'k-' + r.kind : ''}">${s.no}. ${esc(s.name)}<small>${r ? esc(r.kind + ' · ' + r.reason) : '출석'}</small></button>` }).join('')}</div>
+        <p class="hint">누를 때마다 출석 → 결석 → 지각 → 조퇴 → 결과 → 출석</p>
+        <p class="hint">${marked.length ? marked.map((s) => `${s.no}. ${esc(s.name)} ${esc(day[s.id].kind)}(${esc(day[s.id].reason)})`).join(' · ') : '모두 출석'}</p></div>` + warn
+    }
+    const notes = val('notes', {})
+    const sel = students.find((s) => String(s.id) === String(stuSel))
+    const list = sel ? [...(notes[sel.id] || [])].sort((a, b) => b.date.localeCompare(a.date)) : []
+    return seg + `<div class="card">
+      <h2>누가기록</h2>
+      <select id="stuSel"><option value="">학생 고르기</option>${students.map((s) => `<option value="${s.id}" ${sel && s.id === sel.id ? 'selected' : ''}>${s.no}. ${esc(s.name)} (${(notes[s.id] || []).length})</option>`).join('')}</select>
+      ${sel ? `<form id="noteForm" style="margin-top:8px">
+        <div class="row"><input type="date" id="noteDate" value="${today()}" /><select id="noteType">${NOTE_TYPES.map((t) => `<option>${t}</option>`).join('')}</select></div>
+        <textarea id="noteText" rows="3" style="margin-top:6px" placeholder="${esc(sel.name)} 학생 기록"></textarea>
+        <p style="text-align:right;margin:6px 0 0"><button class="primary">기록 추가</button></p></form>
+        ${list.map((n) => `<div class="note"><div class="meta">${esc(n.date)} <span class="cat">${esc(n.type)}</span><span class="grow"></span><button class="del" data-delnote="${n.id}" title="지우기">🗑</button></div><p>${esc(n.text)}</p></div>`).join('') || '<p class="empty">아직 기록이 없어요</p>'}` : ''}
+    </div>` + warn
+  }
+
+  // ---------- 버튼 연결 ----------
+  const on = (sel, ev, fn) => document.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, fn))
+  const same = (a, b) => String(a) === String(b)
+  function bind() {
+    on('#todoForm', 'submit', (e) => {
+      e.preventDefault()
+      const text = $('#todoText').value.trim(); if (!text) return
+      const item = { id: Date.now(), text, done: false, cat: $('#todoCat').value, due: $('#todoDue').value }
+      save('todos', [], (l) => [...l, item], '할 일을 추가했어요')
+    })
+    on('[data-toggle]', 'change', (e) => save('todos', [], (l) => l.map((t) => (same(t.id, e.target.dataset.toggle) ? { ...t, done: !t.done } : t))))
+    on('[data-deltodo]', 'click', (e) => confirm('이 할 일을 지울까요?') && save('todos', [], (l) => l.filter((t) => !same(t.id, e.currentTarget.dataset.deltodo)), '지웠어요'))
+
+    on('#evDate', 'change', (e) => { evDate = e.target.value || today(); render() })
+    on('#evForm', 'submit', (e) => {
+      e.preventDefault()
+      const text = $('#evText').value.trim(); if (!text) return
+      const ev = { id: Date.now(), date: evDate, text, cat: $('#evCat').value, time: $('#evTime').value, alarm: null, place: $('#evPlace').value.trim() }
+      save('events', [], (l) => [...l, ev], '일정을 추가했어요')
+    })
+    on('[data-delev]', 'click', (e) => confirm('이 일정을 지울까요?') && save('events', [], (l) => l.filter((x) => !same(x.id, e.currentTarget.dataset.delev)), '지웠어요'))
+
+    on('#addMemo', 'click', () => save('memos', [], (l) => [...l, { id: Date.now(), text: '', color: COLORS[l.length % COLORS.length] }], '쪽지를 만들었어요'))
+    on('[data-memo]', 'change', (e) => { const id = e.target.dataset.memo, text = e.target.value; save('memos', [], (l) => l.map((m) => (same(m.id, id) ? { ...m, text } : m))) })
+    on('[data-delmemo]', 'click', (e) => confirm('이 메모를 지울까요?') && save('memos', [], (l) => l.filter((m) => !same(m.id, e.currentTarget.dataset.delmemo)), '지웠어요'))
+
+    on('#lockForm', 'submit', async (e) => {
+      e.preventDefault()
+      const lock = val('lock', null)
+      if (await sha256(lock.salt + $('#pw').value) === lock.hash) { unlocked = true; render() } else { toast('비밀번호가 달라요'); $('#pw').value = '' }
+    })
+    on('[data-seg]', 'click', (e) => { stuMode = e.currentTarget.dataset.seg; render() })
+    on('#attDate', 'change', (e) => { attDate = e.target.value || today(); render() })
+    on('#attReason', 'change', (e) => (attReason = e.target.value))
+    on('[data-att]', 'click', (e) => {
+      const sid = e.currentTarget.dataset.att, date = attDate, reason = attReason
+      save('attendance', {}, (rec) => {
+        const day = { ...(rec[date] || {}) }
+        const key = Object.keys(day).find((k) => same(k, sid)) ?? sid
+        const now = day[key]
+        const next = now ? KINDS.indexOf(now.kind) + 1 : 0
+        if (next >= KINDS.length) delete day[key]
+        else day[key] = { kind: KINDS[next], reason: now ? now.reason : reason }
+        return { ...rec, [date]: day }
+      }, '출결을 저장했어요')
+    })
+    on('#stuSel', 'change', (e) => { stuSel = e.target.value || null; render() })
+    on('#noteForm', 'submit', (e) => {
+      e.preventDefault()
+      const text = $('#noteText').value.trim(); if (!text) return
+      const sid = students().find((s) => same(s.id, stuSel)).id
+      const note = { id: Date.now(), date: $('#noteDate').value || today(), type: $('#noteType').value, text }
+      save('notes', {}, (n) => ({ ...n, [sid]: [...(n[sid] || []), note] }), '기록을 추가했어요')
+    })
+    on('[data-delnote]', 'click', (e) => {
+      if (!confirm('이 기록을 지울까요?')) return
+      const sid = students().find((s) => same(s.id, stuSel)).id, nid = e.currentTarget.dataset.delnote
+      save('notes', {}, (n) => ({ ...n, [sid]: (n[sid] || []).filter((x) => !same(x.id, nid)) }), '지웠어요')
+    })
+  }
+  const students = () => val('students', [])
+  async function sha256(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
+
+  // 다른 앱으로 갔다 오면: 학생 화면 잠그고, 최신 기록 다시 받기
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { unlocked = false; return }
+    if (doc) { if (tab === 'stu') render(); load() }
+  })
+  $('#reload').onclick = () => load()
+  showCenter('준비 중…')
+</script>
+</body>
+</html>
