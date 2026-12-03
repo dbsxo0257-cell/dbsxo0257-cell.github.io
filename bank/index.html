@@ -367,9 +367,9 @@
     const iAmBanker = me && me.tab === 'bank'
     return `
     <div class="card"><h2>🏦 예금 상품 <span class="sub">쓸 수 있는 돈 <b>${money(can)}</b></span></h2>
-      ${products.length ? `<table>${products.map((p) => `<tr><td><b>${esc(p.name)}</b><br><span class="sub">${p.days}일 · 이자 ${p.rate}% (100${U()} 넣으면 만기에 ${money(100 + Math.round(p.rate))})</span></td>
-        <td><input type="number" min="1" placeholder="금액" data-amt="${esc(p.id)}" style="width:100px" /> <button class="primary" data-join="${esc(p.id)}">가입 신청</button></td></tr>`).join('')}</table>` : '<p class="empty">아직 예금 상품이 없어요</p>'}
-      <p class="sub">신청하면 은행원이 승인하고, 1분쯤 뒤에 통장에서 예금으로 옮겨져요. 만기가 되면 은행원이 원금 + 이자를 지급해요. 중간에 찾으면(중도 해지) 원금만 돌려받아요.</p>
+      ${products.length ? `<table>${products.map((p) => `<tr><td><b>${esc(p.name)}</b><br><span class="sub">${p.days}일 · 이자 ${p.rate}% (100${U()} 넣으면 만기에 ${money(100 + Math.ceil(p.rate - 1e-9))})</span></td>
+        <td><input type="number" min="50" step="50" placeholder="50단위" data-amt="${esc(p.id)}" style="width:100px" /> <button class="primary" data-join="${esc(p.id)}">가입 신청</button></td></tr>`).join('')}</table>` : '<p class="empty">아직 예금 상품이 없어요</p>'}
+      <p class="sub">예금은 50단위로 넣어요. 이자에 소수가 나오면 올려 줘요. 신청하면 은행원이 승인하고, 1분쯤 뒤에 통장에서 예금으로 옮겨져요. 만기가 되면 은행원이 원금 + 이자를 지급해요. 중간에 찾으면(중도 해지) 원금만 돌려받아요.</p>
     </div>
     <div class="card"><h2>📒 내 예금</h2>
       <table>${deps.map((d) => {
@@ -393,8 +393,9 @@
       const p = cls.products.find((x) => x.id === b.dataset.join)
       const n = Math.round(Number(document.querySelector(`[data-amt="${b.dataset.join}"]`).value) || 0)
       if (n <= 0) return toast('넣을 금액을 적어 주세요')
+      if (n % 50) return toast('예금은 50단위로 넣어 주세요 (50, 100, 150 …)')
       if (n > acc.balance - holding()) return toast(`돈이 모자라요 (쓸 수 있는 돈 ${money(acc.balance - holding())})`)
-      if (!confirm(`${p.name}에 ${money(n)}을 넣을까요?\n${p.days}일 뒤 만기에 ${money(n + Math.round((n * p.rate) / 100))}이 돼요.`)) return
+      if (!confirm(`${p.name}에 ${money(n)}을 넣을까요?\n${p.days}일 뒤 만기에 ${money(n + Math.ceil((n * p.rate) / 100 - 1e-9))}이 돼요.`)) return
       b.disabled = true
       try {
         await create('requests', { uid: S.uid, no: S.no, tab: 'bank', type: 'deposit', productId: p.id, name: p.name, amount: n, rate: p.rate, days: p.days, status: 'pending', createdAt: new Date().toISOString() })
