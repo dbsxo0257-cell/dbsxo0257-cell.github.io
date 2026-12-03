@@ -187,17 +187,16 @@
   }
 
   // ---------- 불러오기 ----------
-  let cls = null, me = null, acc = null, book = null
+  let cls = null, me = null, acc = null
   let myReqs = [], jobReqs = [], sums = {}
   let tab = 'home'
   async function load(quiet) {
     try {
-      ;[cls, me, acc, book] = await Promise.all([get(''), get(`/members/${S.uid}`), get(`/accounts/${S.uid}`), get(`/books/${S.uid}`)])
-      book = book || { entries: [], goal: { name: '', amount: 0 } }
+      ;[cls, me, acc] = await Promise.all([get(''), get(`/members/${S.uid}`), get(`/accounts/${S.uid}`)])
       myReqs = await findRequests('uid', S.uid).catch(() => [])
-      if (me && me.tab === 'shop') {
-        // 🛒 가게 관리: 가게 신청 + 친구들 잔액
-        jobReqs = await findRequests('tab', 'shop').catch(() => [])
+      if (me && (me.tab === 'shop' || me.tab === 'bank')) {
+        // 🛒 가게 관리 · 🏦 예금 관리: 맡은 신청 + 친구들 잔액 · 예금
+        jobReqs = await findRequests('tab', me.tab).catch(() => [])
         sums = Object.fromEntries((await list('summary').catch(() => [])).map((x) => [x.id, x]))
       }
       render()
@@ -246,7 +245,7 @@
   function render() {
     $('#who').textContent = `${S.no}번`
     $('#out').hidden = false
-    const tabs = [['home', '🏠 내 통장'], ['shop', '🛒 가게'], ['book', '🐷 가계부']]
+    const tabs = [['home', '🏠 내 통장'], ['shop', '🛒 가게'], ['dep', '🏦 예금']]
     if (me && me.tab && JOB_TABS[me.tab]) tabs.push(['job-' + me.tab, JOB_TABS[me.tab], 'job'])
     if (!tabs.some(([id]) => id === tab)) tab = 'home'
     $('#nav').hidden = false
@@ -254,10 +253,10 @@
     $('#nav').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render() }))
     if (!acc) { $('#main').innerHTML = `<div class="card"><p class="empty">선생님 앱이 아직 내 통장을 올리지 않았어요. 잠시 뒤에 다시 와 주세요.</p></div>`; return }
     if (tab === 'home') $('#main').innerHTML = viewHome()
-    if (tab === 'book') { $('#main').innerHTML = viewBook(); bindBook() }
+    if (tab === 'dep') { $('#main').innerHTML = viewDeposit(); bindDeposit() }
     if (tab === 'shop') { $('#main').innerHTML = viewShop(); bindShop() }
     if (tab === 'job-shop') { $('#main').innerHTML = viewShopAdmin(); bindShopAdmin() }
-    if (tab === 'job-bank') $('#main').innerHTML = `<div class="card"><h2>${JOB_TABS.bank}</h2><p class="empty">🛠 ${esc(acc.job)} 직업 탭이에요. 다음 업데이트에서 열려요.</p></div>`
+    if (tab === 'job-bank') { $('#main').innerHTML = viewBankAdmin(); bindBankAdmin() }
   }
 
   // 🏠 내 통장
@@ -285,7 +284,7 @@
   const chip = (st) => { const [t, c] = STATUS[st] || [st, '#6b7487']; return `<span class="badge" style="background:${c}1a;color:${c}">${t}</span>` }
   const timeOf = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
   // 쓸 수 있는 돈 = 잔액 − 아직 반영 안 된 내 신청
-  const holding = () => myReqs.filter((r) => r.status === 'pending' || r.status === 'approved').reduce((s, r) => s + (r.total || 0), 0)
+  const holding = () => myReqs.filter((r) => (r.status === 'pending' || r.status === 'approved') && (r.type === 'buy' || r.type === 'deposit')).reduce((s, r) => s + (r.type === 'buy' ? r.total || 0 : r.amount || 0), 0)
   function viewShop() {
     const items = (cls && cls.shop && cls.shop.items) || []
     const can = acc.balance - holding()
@@ -356,57 +355,121 @@
     document.querySelectorAll('[data-no]').forEach((b) => (b.onclick = () => confirm('이 신청을 거절할까요?') && decide(b.dataset.no, 'rejected')))
   }
 
-  // 🐷 가계부 (내가 자유롭게 쓰는 기록 · 공식 통장과 따로)
-  let bSign = -1
-  function viewBook() {
-    const g = book.goal || { name: '', amount: 0 }
-    const have = acc.balance + (acc.deposit || 0)
-    const pct = g.amount > 0 ? Math.min(100, Math.round((have / g.amount) * 100)) : 0
-    const ent = book.entries || []
-    const mk = todayKey().slice(0, 7)
-    const monthIn = ent.filter((e) => String(e.date).startsWith(mk) && e.amount > 0).reduce((s, e) => s + e.amount, 0)
-    const monthOut = ent.filter((e) => String(e.date).startsWith(mk) && e.amount < 0).reduce((s, e) => s - e.amount, 0)
+  // ---------- 🏦 예금 (모두) ----------
+  const DEP_TYPE = { deposit: '가입', cancel: '중도 해지', mature: '만기 지급' }
+  const depReqs = () => myReqs.filter((r) => r.type in DEP_TYPE)
+  // 이 예금에 아직 끝나지 않은 해지 · 만기 신청이 있는지
+  const busyDep = (reqs, depId) => reqs.find((r) => r.depId === depId && (r.type === 'cancel' || r.type === 'mature') && ['pending', 'approved', 'done'].includes(r.status))
+  function viewDeposit() {
+    const products = (cls && cls.products) || []
+    const can = acc.balance - holding()
+    const deps = acc.deposits || []
+    const iAmBanker = me && me.tab === 'bank'
     return `
-    <div class="card"><h2>🎯 저축 목표</h2>
-      <form id="gf" class="row"><input id="gn" class="grow" placeholder="모으고 싶은 것 (예: 자리 바꾸기권)" value="${esc(g.name)}" />
-        <input id="ga" type="number" min="0" placeholder="목표 금액" value="${g.amount || ''}" style="width:130px" /><button class="ghost">저장</button></form>
-      ${g.amount > 0 ? `<div class="bar"><span style="width:${pct}%"></span></div><p class="sub">지금 통장 + 예금 ${money(have)} / 목표 ${money(g.amount)} · <b>${pct}%</b>${pct >= 100 ? ' 🎉 목표 달성!' : ` · ${money(g.amount - have)} 더 모으면 돼요`}</p>` : '<p class="sub">목표를 정하면 얼마나 모았는지 막대로 보여 줘요.</p>'}
+    <div class="card"><h2>🏦 예금 상품 <span class="sub">쓸 수 있는 돈 <b>${money(can)}</b></span></h2>
+      ${products.length ? `<table>${products.map((p) => `<tr><td><b>${esc(p.name)}</b><br><span class="sub">${p.days}일 · 이자 ${p.rate}% (100${U()} 넣으면 만기에 ${money(100 + Math.round(p.rate))})</span></td>
+        <td><input type="number" min="1" placeholder="금액" data-amt="${esc(p.id)}" style="width:100px" /> <button class="primary" data-join="${esc(p.id)}">가입 신청</button></td></tr>`).join('')}</table>` : '<p class="empty">아직 예금 상품이 없어요</p>'}
+      <p class="sub">신청하면 은행원이 승인하고, 1분쯤 뒤에 통장에서 예금으로 옮겨져요. 만기가 되면 은행원이 원금 + 이자를 지급해요. 중간에 찾으면(중도 해지) 원금만 돌려받아요.</p>
     </div>
-    <div class="card"><h2>🐷 나의 가계부 <span class="sub">내가 쓰는 기록 · 진짜 통장과는 따로예요</span></h2>
-      <form id="bf" class="row">
-        <span class="seg"><button type="button" data-s="1" class="${bSign > 0 ? 'on in' : ''}">+ 들어온 돈</button><button type="button" data-s="-1" class="${bSign < 0 ? 'on out' : ''}">− 쓴 돈</button></span>
-        <input id="bm" class="grow" placeholder="내용 (예: 연필 샀음)" />
-        <input id="ba" type="number" min="1" placeholder="금액" style="width:110px" />
-        <button class="primary">적기</button>
-      </form>
-      <p class="sub">이번 달: 들어온 돈 <span class="in">${money(monthIn)}</span> · 쓴 돈 <span class="out">${money(monthOut)}</span></p>
-      <table>${ent.slice().reverse().map((e) => `<tr><td>${esc(String(e.date).slice(5).replace('-', '/'))} · ${esc(e.memo)}</td><td><span class="${e.amount < 0 ? 'out' : 'in'}">${e.amount < 0 ? '−' : '+'}${money(Math.abs(e.amount))}</span> <button class="del" data-del="${esc(e.id)}" title="지우기">🗑</button></td></tr>`).join('') || '<tr><td class="empty">아직 적은 게 없어요</td></tr>'}</table>
+    <div class="card"><h2>📒 내 예금</h2>
+      <table>${deps.map((d) => {
+        const busy = busyDep(myReqs, d.id)
+        const due = left(d.end) <= 0
+        let act
+        if (busy) act = `${chip(busy.status)} <span class="sub">${DEP_TYPE[busy.type]}</span>`
+        else if (due) act = `<b class="in">만기!</b><br><span class="sub">${iAmBanker ? '내 예금은 선생님께 말해요' : '은행원이 지급해 줘요'}</span>`
+        else if (iAmBanker) act = `<span class="sub">만기 D-${left(d.end)}<br>중도 해지는 선생님께</span>`
+        else act = `<span class="sub">만기 D-${left(d.end)}</span><br><button class="ghost" data-early="${esc(d.id)}">중도 해지 신청</button>`
+        return `<tr><td><b>${esc(d.name)}</b> · ${money(d.principal)}<br><span class="sub">${md(d.start)} 가입 · ${md(d.end)} 만기 · 이자 <span class="in">+${money(d.interest)}</span></span></td><td>${act}</td></tr>`
+      }).join('') || '<tr><td class="empty">가입한 예금이 없어요</td></tr>'}</table>
+    </div>
+    <div class="card"><h2>📋 내 예금 신청</h2>
+      <table>${depReqs().slice(0, 30).map((r) => `<tr><td>${DEP_TYPE[r.type]} · ${esc(r.name || '')} · ${money(r.amount)}<br><span class="sub">${timeOf(r.createdAt)}${r.result && (r.status === 'failed' || r.status === 'done') ? ` · ${esc(r.result)}` : ''}</span></td>
+        <td>${chip(r.status)}${r.status === 'pending' ? ` <button class="ghost" data-cancel="${esc(r.id)}">취소</button>` : ''}</td></tr>`).join('') || '<tr><td class="empty">아직 신청이 없어요</td></tr>'}</table>
     </div>`
   }
-  async function saveBook(msg) {
-    try { await put(`/books/${S.uid}`, book); toast(msg || '저장했어요') ; render() }
-    catch (err) { toast('❌ 저장하지 못했어요: ' + err.message, 4000) }
+  function bindDeposit() {
+    document.querySelectorAll('[data-join]').forEach((b) => (b.onclick = async () => {
+      const p = cls.products.find((x) => x.id === b.dataset.join)
+      const n = Math.round(Number(document.querySelector(`[data-amt="${b.dataset.join}"]`).value) || 0)
+      if (n <= 0) return toast('넣을 금액을 적어 주세요')
+      if (n > acc.balance - holding()) return toast(`돈이 모자라요 (쓸 수 있는 돈 ${money(acc.balance - holding())})`)
+      if (!confirm(`${p.name}에 ${money(n)}을 넣을까요?\n${p.days}일 뒤 만기에 ${money(n + Math.round((n * p.rate) / 100))}이 돼요.`)) return
+      b.disabled = true
+      try {
+        await create('requests', { uid: S.uid, no: S.no, tab: 'bank', type: 'deposit', productId: p.id, name: p.name, amount: n, rate: p.rate, days: p.days, status: 'pending', createdAt: new Date().toISOString() })
+        toast('🏦 가입 신청했어요! 은행원이 승인하면 반영돼요')
+        await load(true)
+      } catch (err) { toast('❌ 신청하지 못했어요: ' + err.message, 4000); b.disabled = false }
+    }))
+    document.querySelectorAll('[data-early]').forEach((b) => (b.onclick = async () => {
+      const d = acc.deposits.find((x) => x.id === b.dataset.early)
+      if (!confirm(`${d.name} ${money(d.principal)}을 중도 해지할까요?\n원금만 돌려받고 이자 ${money(d.interest)}은 못 받아요.`)) return
+      b.disabled = true
+      try {
+        await create('requests', { uid: S.uid, no: S.no, tab: 'bank', type: 'cancel', depId: d.id, name: d.name, amount: d.principal, status: 'pending', createdAt: new Date().toISOString() })
+        toast('중도 해지를 신청했어요')
+        await load(true)
+      } catch (err) { toast('❌ 신청하지 못했어요: ' + err.message, 4000); b.disabled = false }
+    }))
+    document.querySelectorAll('[data-cancel]').forEach((b) => (b.onclick = async () => {
+      if (!confirm('이 신청을 취소할까요?')) return
+      try { await patchFields(`/requests/${b.dataset.cancel}`, { status: 'cancelled' }); toast('신청을 취소했어요'); await load(true) }
+      catch (err) { toast('❌ 취소하지 못했어요 (이미 처리됐을 수 있어요)', 4000); await load(true) }
+    }))
   }
-  function bindBook() {
-    $('#gf').onsubmit = (e) => { e.preventDefault(); book.goal = { name: $('#gn').value.trim(), amount: Math.max(0, Number($('#ga').value) || 0) }; saveBook('목표를 저장했어요') }
-    document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { bSign = Number(b.dataset.s); render() }))
-    $('#bf').onsubmit = (e) => {
-      e.preventDefault()
-      const memo = $('#bm').value.trim(), n = Math.abs(Number($('#ba').value))
-      if (!memo || !n) return toast('내용과 금액을 넣어 주세요')
-      book.entries = [...(book.entries || []), { id: 'b' + Date.now(), date: todayKey(), memo, amount: bSign * n }].slice(-300)
-      saveBook('적었어요')
-    }
-    document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
-      if (!confirm('이 줄을 지울까요?')) return
-      book.entries = book.entries.filter((x) => x.id !== b.dataset.del)
-      saveBook('지웠어요')
+
+  // ---------- 🏦 예금 관리 (이번 달 은행원) ----------
+  function viewBankAdmin() {
+    const others = jobReqs.filter((r) => r.uid !== S.uid && r.type in DEP_TYPE)
+    const wait = others.filter((r) => r.status === 'pending').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    const doneList = others.filter((r) => r.status !== 'pending').slice(0, 30)
+    // 만기가 된 친구들 예금 (내 것 빼고 · 이미 지급 중인 것 빼고)
+    const due = []
+    Object.entries(sums).forEach(([uid, x]) => {
+      if (uid === S.uid) return
+      ;(x.deps || []).forEach((d) => { if (left(d.end) <= 0 && !busyDep(jobReqs, d.id)) due.push({ uid, no: x.no, ...d }) })
+    })
+    due.sort((a, b) => a.no - b.no)
+    const line = (r) => r.type === 'deposit' ? `${esc(r.name)} <b>가입</b> · <b>${money(r.amount)}</b>` : `${esc(r.name)} <b>${DEP_TYPE[r.type]}</b> · 원금 ${money(r.amount)}`
+    return `
+    <div class="card"><h2>🏦 예금 관리 <span class="badge">대기 ${wait.length}건</span></h2>
+      <p class="sub">${esc(acc.job)}이 예금 가입 · 중도 해지 신청을 승인하거나 거절해요. 승인하면 1분쯤 뒤 선생님 앱이 반영해요. 내 신청은 여기에 안 보여요.</p>
+      <table>${wait.map((r) => {
+        const bal = sums[r.uid] ? sums[r.uid].balance : null
+        const short = r.type === 'deposit' && bal !== null && bal < r.amount
+        return `<tr><td><b>${r.no}번</b> · ${line(r)}<br><span class="sub">${timeOf(r.createdAt)}${r.type === 'deposit' ? ` · 잔액 ${bal === null ? '?' : money(bal)}` : ''}${short ? ' <b class="out">· 잔액 부족</b>' : ''}</span></td>
+          <td><button class="primary" data-ok="${esc(r.id)}" ${short ? 'disabled' : ''}>✅ 승인</button> <button class="ghost" data-no="${esc(r.id)}">❌ 거절</button></td></tr>`
+      }).join('') || '<tr><td class="empty">기다리는 신청이 없어요 🙂</td></tr>'}</table>
+    </div>
+    <div class="card"><h2>💰 만기 지급 <span class="badge">${due.length}건</span></h2>
+      <p class="sub">만기가 된 예금이에요. 「만기 지급」을 누르면 원금 + 이자가 그 친구 통장으로 들어가요.</p>
+      <table>${due.map((d) => `<tr><td><b>${d.no}번</b> · ${esc(d.name)} · 원금 ${money(d.principal)} + 이자 <span class="in">${money(d.interest)}</span><br><span class="sub">${md(d.end)} 만기</span></td>
+        <td><button class="primary" data-pay="${esc(d.id)}">💰 만기 지급</button></td></tr>`).join('') || '<tr><td class="empty">만기가 된 예금이 없어요</td></tr>'}</table>
+    </div>
+    <div class="card"><h2>🧾 처리한 신청</h2>
+      <table>${doneList.map((r) => `<tr><td>${r.no}번 · ${line(r)}<br><span class="sub">${timeOf(r.decidedAt || r.createdAt)}${r.result && r.status === 'failed' ? ` · ${esc(r.result)}` : ''}</span></td><td>${chip(r.status)}</td></tr>`).join('') || '<tr><td class="empty">아직 없어요</td></tr>'}</table>
+    </div>`
+  }
+  function bindBankAdmin() {
+    bindShopAdmin() // 승인 · 거절 버튼은 가게 관리와 같아요
+    document.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = async () => {
+      let d = null, uid = null, no = null
+      Object.entries(sums).forEach(([u, x]) => (x.deps || []).forEach((y) => { if (y.id === b.dataset.pay) { d = y; uid = u; no = x.no } }))
+      if (!d || !confirm(`${no}번 ${d.name}: 원금 ${money(d.principal)} + 이자 ${money(d.interest)}을 지급할까요?`)) return
+      b.disabled = true
+      const now = new Date().toISOString()
+      try {
+        await create('requests', { uid, no, tab: 'bank', type: 'mature', depId: d.id, name: d.name, amount: d.principal, interest: d.interest, status: 'approved', decidedBy: S.uid, decidedAt: now, createdAt: now })
+        toast('💰 만기 지급했어요! 1분쯤 뒤 통장에 들어가요')
+      } catch (err) { toast('❌ 지급하지 못했어요: ' + err.message, 4000) }
+      await load(true)
     }))
   }
 
   // 1분마다 · 다시 볼 때 새로 불러오기
   setInterval(() => S && load(true), 60000)
-  setInterval(() => S && (tab === 'job-shop' || tab === 'shop') && load(true), 20000) // 가게 화면은 20초마다
+  setInterval(() => S && ['shop', 'dep', 'job-shop', 'job-bank'].includes(tab) && load(true), 20000) // 가게 · 예금 화면은 20초마다
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && S && load(true))
   if (S) load(); else showLogin()
 </script>
