@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#2f9e44" />
+<meta name="referrer" content="no-referrer" />
+<title>우리 반 은행</title>
+<script>
+  // ===================== ✏️ 선생님이 고칠 곳 =====================
+  // Firebase 「웹 앱 등록」 화면의 firebaseConfig에서 apiKey · projectId를 붙여넣으세요
+  const API_KEY = 'AIzaSyBdWm7lTt5wEPwbvIWZqUfSeIUPI7WUE4M'
+  const PROJECT_ID = 'my-desk-649f5'
+  // ================================================================
+</script>
+<style>
+  :root { --accent: #2f9e44; --soft: #e6f7ea; --line: #e3e8ef; --muted: #6b7487; --bad: #d9443a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #f2f5f3; color: #1d2433; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; font-size: 16px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--accent); color: white; padding: 12px 18px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 19px; margin: 0; flex: 1; }
+  header .who { font-size: 14px; opacity: 0.9; }
+  header button { background: rgba(255,255,255,0.22); color: white; border: 0; border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  nav { display: flex; gap: 6px; padding: 10px 14px 0; max-width: 900px; margin: 0 auto; flex-wrap: wrap; }
+  nav button { border: 0; background: white; border-radius: 12px 12px 0 0; padding: 10px 16px; font: inherit; font-size: 15px; color: var(--muted); cursor: pointer; }
+  nav button.on { color: var(--accent); font-weight: bold; box-shadow: inset 0 -3px 0 var(--accent); }
+  nav button.job { background: #fff4e0; color: #b86b00; }
+  main { padding: 0 14px 30px; max-width: 900px; margin: 0 auto; }
+  .card { background: white; border-radius: 16px; padding: 16px 18px; margin-top: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .card h2 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .big { font-size: 34px; font-weight: 800; color: var(--accent); margin: 2px 0; }
+  .sub { color: var(--muted); font-size: 13.5px; }
+  .in { color: #2b8a3e; font-weight: 600; } .out { color: var(--bad); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  td, th { padding: 8px 4px; border-bottom: 1px solid #eef1f5; text-align: left; }
+  td:last-child, th:last-child { text-align: right; white-space: nowrap; }
+  tr.rev td { color: #b5bcc8; text-decoration: line-through; }
+  input, select { font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1; min-width: 0; }
+  .primary { background: var(--accent); color: white; border: 0; border-radius: 10px; padding: 11px 18px; font: inherit; font-size: 16px; cursor: pointer; }
+  .primary:disabled { background: #c5ccd8; }
+  .ghost { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  .seg { display: inline-flex; background: #eef1f5; border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 8px 14px; border-radius: 8px; font: inherit; cursor: pointer; color: var(--muted); }
+  .seg button.on.in { background: #e6f7ea; color: #2b8a3e; font-weight: bold; }
+  .seg button.on.out { background: #fde7e5; color: #c92a2a; font-weight: bold; }
+  .bar { height: 14px; background: #eef1f5; border-radius: 99px; overflow: hidden; margin: 8px 0; }
+  .bar span { display: block; height: 100%; background: linear-gradient(90deg, #8ce99a, #2f9e44); border-radius: 99px; transition: width 0.4s; }
+  .login { max-width: 380px; margin: 50px auto; text-align: center; }
+  .login input { width: 100%; margin: 6px 0; text-align: center; }
+  .login .pin { letter-spacing: 10px; font-size: 24px; }
+  .empty { color: #a3aab8; font-size: 14px; }
+  .badge { font-size: 12px; background: var(--soft); color: var(--accent); border-radius: 99px; padding: 2px 8px; font-weight: normal; }
+  .warn { color: #b86b00; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; background: #263247; color: white; border-radius: 10px; padding: 10px 16px; font-size: 14.5px; z-index: 9; }
+  .del { border: 0; background: none; cursor: pointer; font-size: 16px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏦 우리 반 은행</h1>
+  <span class="who" id="who"></span>
+  <button id="out" hidden>로그아웃</button>
+</header>
+<nav id="nav" hidden></nav>
+<main id="main"></main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+  'use strict'
+  const AUTH = 'https://identitytoolkit.googleapis.com'
+  const TOKEN = 'https://securetoken.googleapis.com'
+  const FS = 'https://firestore.googleapis.com'
+  const $ = (s) => document.querySelector(s)
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+  const pad = (n) => String(n).padStart(2, '0')
+  const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+  const md = (k) => (k ? `${Number(k.slice(5, 7))}월 ${Number(k.slice(8, 10))}일` : '')
+  const left = (k) => Math.round((new Date(k + 'T00:00') - new Date(todayKey() + 'T00:00')) / 86400000)
+  function toast(m, ms = 2200) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms) }
+
+  // ---------- 로그인 (탭을 닫으면 풀려요: sessionStorage) ----------
+  let S = null // { code, no, uid, idToken, refreshToken, until }
+  try { S = JSON.parse(sessionStorage.getItem('bank') || 'null') } catch { S = null }
+  const saveS = () => sessionStorage.setItem('bank', JSON.stringify(S))
+
+  async function api(url, opt = {}) {
+    const res = await fetch(url, opt)
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      const code = body.error?.message || body.error?.status || `응답 ${res.status}`
+      const err = new Error(code)
+      err.status = res.status
+      err.code = String(code)
+      throw err
+    }
+    return body
+  }
+  async function login(code, no, pin) {
+    const email = `s${Number(no)}.${code.toLowerCase()}@example.com`
+    const r = await api(`${AUTH}/v1/accounts:signInWithPassword?key=${API_KEY}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: `desk-${code.toLowerCase()}-${pin}`, returnSecureToken: true })
+    })
+    S = { code: code.toLowerCase(), no: Number(no), uid: r.localId, idToken: r.idToken, refreshToken: r.refreshToken, until: Date.now() + (Number(r.expiresIn) - 60) * 1000 }
+    saveS()
+  }
+  async function idToken() {
+    if (S.until > Date.now()) return S.idToken
+    const r = await api(`${TOKEN}/v1/token?key=${API_KEY}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: S.refreshToken })
+    })
+    Object.assign(S, { idToken: r.id_token, refreshToken: r.refresh_token, until: Date.now() + (Number(r.expires_in) - 60) * 1000 })
+    saveS()
+    return S.idToken
+  }
+
+  // ---------- Firestore ----------
+  function toFs(v) {
+    if (v === null || v === undefined) return { nullValue: null }
+    if (typeof v === 'boolean') return { booleanValue: v }
+    if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }
+    if (typeof v === 'string') return { stringValue: v }
+    if (Array.isArray(v)) return { arrayValue: { values: v.map(toFs) } }
+    return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toFs(x)])) } }
+  }
+  function fromFs(v) {
+    if (!v || 'nullValue' in v) return null
+    if ('booleanValue' in v) return v.booleanValue
+    if ('integerValue' in v) return Number(v.integerValue)
+    if ('doubleValue' in v) return v.doubleValue
+    if ('stringValue' in v) return v.stringValue
+    if ('timestampValue' in v) return v.timestampValue
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFs)
+    if ('mapValue' in v) return Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, fromFs(x)]))
+    return null
+  }
+  const docUrl = (path) => `${FS}/v1/projects/${PROJECT_ID}/databases/(default)/documents/classes/${S.code}${path}`
+  async function get(path) {
+    try {
+      const d = await api(docUrl(path), { headers: { Authorization: 'Bearer ' + (await idToken()) } })
+      return fromFs({ mapValue: { fields: d.fields || {} } })
+    } catch (err) {
+      if (err.status === 404) return null
+      throw err
+    }
+  }
+  async function put(path, data) {
+    await api(docUrl(path), {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await idToken()) },
+      body: JSON.stringify({ fields: toFs(data).mapValue.fields })
+    })
+  }
+
+  // ---------- 불러오기 ----------
+  let cls = null, me = null, acc = null, book = null
+  let tab = 'home'
+  async function load(quiet) {
+    try {
+      ;[cls, me, acc, book] = await Promise.all([get(''), get(`/members/${S.uid}`), get(`/accounts/${S.uid}`), get(`/books/${S.uid}`)])
+      book = book || { entries: [], goal: { name: '', amount: 0 } }
+      render()
+    } catch (err) {
+      if (err.status === 401 || err.status === 400) return logout('다시 로그인해 주세요.')
+      if (err.status === 403) return showMsg('아직 선생님이 은행을 열지 않았어요. (권한 없음)')
+      if (!quiet) toast('❌ 불러오지 못했어요: ' + err.message, 4000)
+    }
+  }
+  const U = () => (cls && cls.unit) || '원'
+  const money = (n) => `${Number(n || 0).toLocaleString('ko-KR')}${U()}`
+
+  // ---------- 화면 ----------
+  function showMsg(m) { $('#main').innerHTML = `<div class="card login"><p>${esc(m)}</p></div>` }
+  function showLogin(msg = '') {
+    $('#nav').hidden = true; $('#out').hidden = true; $('#who').textContent = ''
+    $('#main').innerHTML = `<div class="card login">
+      <p style="font-size:44px;margin:0">🏦</p><h2 style="justify-content:center">우리 반 은행에 들어가기</h2>
+      ${msg ? `<p class="warn">${esc(msg)}</p>` : ''}
+      <form id="lf">
+        <input id="lc" placeholder="학급 코드" autocomplete="off" autocapitalize="off" value="${esc(localStorage.getItem('bankCode') || '')}" />
+        <input id="ln" placeholder="번호" inputmode="numeric" autocomplete="off" />
+        <input id="lp" class="pin" placeholder="●●●●" inputmode="numeric" maxlength="4" type="password" autocomplete="off" />
+        <p><button class="primary" style="width:100%">들어가기</button></p>
+      </form>
+      <p class="sub">비밀번호는 선생님이 준 쪽지에 있어요. 다 쓰면 「로그아웃」을 눌러 주세요.</p></div>`
+    $('#lf').onsubmit = async (e) => {
+      e.preventDefault()
+      const code = $('#lc').value.trim(), no = $('#ln').value.trim(), pin = $('#lp').value.trim()
+      if (!code || !no || pin.length !== 4) return toast('학급 코드 · 번호 · 비밀번호 4자리를 넣어 주세요')
+      if (API_KEY.includes('여기에')) return toast('선생님: 페이지 맨 위에 apiKey · projectId를 넣어 주세요', 4000)
+      try {
+        await login(code, no, pin)
+        localStorage.setItem('bankCode', code)
+        tab = 'home'
+        await load()
+      } catch (err) {
+        showLogin(/INVALID|NOT_FOUND|PASSWORD/.test(err.code) ? '학급 코드 · 번호 · 비밀번호를 다시 확인해 주세요.' : '들어가지 못했어요: ' + err.message)
+      }
+    }
+  }
+  function logout(msg) { sessionStorage.removeItem('bank'); S = null; showLogin(msg || '') }
+  $('#out').onclick = () => logout()
+
+  const JOB_TABS = { shop: '🛒 가게 관리', bank: '🏦 예금 관리' }
+  function render() {
+    $('#who').textContent = `${S.no}번`
+    $('#out').hidden = false
+    const tabs = [['home', '🏠 내 통장'], ['book', '🐷 가계부']]
+    if (me && me.tab && JOB_TABS[me.tab]) tabs.push([me.tab, JOB_TABS[me.tab], 'job'])
+    if (!tabs.some(([id]) => id === tab)) tab = 'home'
+    $('#nav').hidden = false
+    $('#nav').innerHTML = tabs.map(([id, label, cls2]) => `<button data-t="${id}" class="${[tab === id ? 'on' : '', cls2 || ''].join(' ')}">${label}</button>`).join('')
+    $('#nav').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render() }))
+    if (!acc) { $('#main').innerHTML = `<div class="card"><p class="empty">선생님 앱이 아직 내 통장을 올리지 않았어요. 잠시 뒤에 다시 와 주세요.</p></div>`; return }
+    if (tab === 'home') $('#main').innerHTML = viewHome()
+    if (tab === 'book') { $('#main').innerHTML = viewBook(); bindBook() }
+    if (tab === 'shop' || tab === 'bank') $('#main').innerHTML = `<div class="card"><h2>${JOB_TABS[tab]}</h2><p class="empty">🛠 ${esc(acc.job)} 직업 탭이에요. 다음 업데이트에서 열려요.</p></div>`
+  }
+
+  // 🏠 내 통장
+  function viewHome() {
+    const nd = acc.nextPayday
+    const deps = acc.deposits || []
+    const slip = acc.slip
+    return `
+    <div class="grid">
+      <div class="card"><h2>💳 내 통장</h2><p class="big">${money(acc.balance)}</p>
+        ${acc.deposit ? `<p class="sub">🏦 예금 ${money(acc.deposit)} · 합계 ${money(acc.balance + acc.deposit)}</p>` : '<p class="sub">예금 없음</p>'}</div>
+      <div class="card"><h2>💼 이번 달 직업</h2>
+        ${acc.job ? `<p class="big" style="font-size:24px">${esc(acc.job)}</p><p class="sub">${esc(acc.jobDesc || '')}${acc.pay ? ` · 월급 ${money(acc.pay)}` : ''}</p>` : '<p class="empty">아직 직업이 없어요</p>'}
+        ${nd ? `<p>💰 다음 월급날 <b>${md(nd)}</b> ${left(nd) === 0 ? '<span class="badge">오늘!</span>' : `<span class="badge">D-${left(nd)}</span>`}</p>` : ''}</div>
+    </div>
+    ${deps.length ? `<div class="card"><h2>🏦 내 예금</h2><table>${deps.map((d) => `<tr><td>${esc(d.name)}<br><span class="sub">${md(d.start)} 가입 · 이자 ${d.rate}%</span></td><td>${money(d.principal)}<br><span class="in">+${money(d.interest)}</span> · ${left(d.end) <= 0 ? '<b class="in">만기!</b>' : `만기 D-${left(d.end)}`}</td></tr>`).join('')}</table></div>` : ''}
+    ${slip ? `<div class="card"><h2>🧾 ${md(slip.day)} 월급 명세서</h2><table>${slip.lines.map((l) => `<tr><td>${esc(l.memo)}</td><td class="${l.amount < 0 ? 'out' : 'in'}">${l.amount < 0 ? '−' : '+'}${money(Math.abs(l.amount))}</td></tr>`).join('')}<tr><td><b>실수령</b></td><td><b>${money(slip.net)}</b></td></tr></table></div>` : ''}
+    <div class="card"><h2>📒 거래 내역 <span class="sub">최근 50개</span></h2>
+      <table>${(acc.tx || []).map((t) => `<tr class="${t.reversed ? 'rev' : ''}"><td>${esc(String(t.date).slice(5).replace('-', '/'))} · ${esc(t.memo)}</td><td><span class="${t.amount < 0 ? 'out' : 'in'}">${t.amount < 0 ? '−' : '+'}${money(Math.abs(t.amount))}</span><br><span class="sub">잔액 ${money(t.bal)}</span></td></tr>`).join('') || '<tr><td class="empty">아직 거래가 없어요</td></tr>'}</table></div>
+    <p class="sub" style="text-align:center">선생님 앱에서 ${acc.updatedAt ? new Date(acc.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}에 올린 기록이에요.</p>`
+  }
+
+  // 🐷 가계부 (내가 자유롭게 쓰는 기록 · 공식 통장과 따로)
+  let bSign = -1
+  function viewBook() {
+    const g = book.goal || { name: '', amount: 0 }
+    const have = acc.balance + (acc.deposit || 0)
+    const pct = g.amount > 0 ? Math.min(100, Math.round((have / g.amount) * 100)) : 0
+    const ent = book.entries || []
+    const mk = todayKey().slice(0, 7)
+    const monthIn = ent.filter((e) => String(e.date).startsWith(mk) && e.amount > 0).reduce((s, e) => s + e.amount, 0)
+    const monthOut = ent.filter((e) => String(e.date).startsWith(mk) && e.amount < 0).reduce((s, e) => s - e.amount, 0)
+    return `
+    <div class="card"><h2>🎯 저축 목표</h2>
+      <form id="gf" class="row"><input id="gn" class="grow" placeholder="모으고 싶은 것 (예: 자리 바꾸기권)" value="${esc(g.name)}" />
+        <input id="ga" type="number" min="0" placeholder="목표 금액" value="${g.amount || ''}" style="width:130px" /><button class="ghost">저장</button></form>
+      ${g.amount > 0 ? `<div class="bar"><span style="width:${pct}%"></span></div><p class="sub">지금 통장 + 예금 ${money(have)} / 목표 ${money(g.amount)} · <b>${pct}%</b>${pct >= 100 ? ' 🎉 목표 달성!' : ` · ${money(g.amount - have)} 더 모으면 돼요`}</p>` : '<p class="sub">목표를 정하면 얼마나 모았는지 막대로 보여 줘요.</p>'}
+    </div>
+    <div class="card"><h2>🐷 나의 가계부 <span class="sub">내가 쓰는 기록 · 진짜 통장과는 따로예요</span></h2>
+      <form id="bf" class="row">
+        <span class="seg"><button type="button" data-s="1" class="${bSign > 0 ? 'on in' : ''}">+ 들어온 돈</button><button type="button" data-s="-1" class="${bSign < 0 ? 'on out' : ''}">− 쓴 돈</button></span>
+        <input id="bm" class="grow" placeholder="내용 (예: 연필 샀음)" />
+        <input id="ba" type="number" min="1" placeholder="금액" style="width:110px" />
+        <button class="primary">적기</button>
+      </form>
+      <p class="sub">이번 달: 들어온 돈 <span class="in">${money(monthIn)}</span> · 쓴 돈 <span class="out">${money(monthOut)}</span></p>
+      <table>${ent.slice().reverse().map((e) => `<tr><td>${esc(String(e.date).slice(5).replace('-', '/'))} · ${esc(e.memo)}</td><td><span class="${e.amount < 0 ? 'out' : 'in'}">${e.amount < 0 ? '−' : '+'}${money(Math.abs(e.amount))}</span> <button class="del" data-del="${esc(e.id)}" title="지우기">🗑</button></td></tr>`).join('') || '<tr><td class="empty">아직 적은 게 없어요</td></tr>'}</table>
+    </div>`
+  }
+  async function saveBook(msg) {
+    try { await put(`/books/${S.uid}`, book); toast(msg || '저장했어요') ; render() }
+    catch (err) { toast('❌ 저장하지 못했어요: ' + err.message, 4000) }
+  }
+  function bindBook() {
+    $('#gf').onsubmit = (e) => { e.preventDefault(); book.goal = { name: $('#gn').value.trim(), amount: Math.max(0, Number($('#ga').value) || 0) }; saveBook('목표를 저장했어요') }
+    document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { bSign = Number(b.dataset.s); render() }))
+    $('#bf').onsubmit = (e) => {
+      e.preventDefault()
+      const memo = $('#bm').value.trim(), n = Math.abs(Number($('#ba').value))
+      if (!memo || !n) return toast('내용과 금액을 넣어 주세요')
+      book.entries = [...(book.entries || []), { id: 'b' + Date.now(), date: todayKey(), memo, amount: bSign * n }].slice(-300)
+      saveBook('적었어요')
+    }
+    document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => {
+      if (!confirm('이 줄을 지울까요?')) return
+      book.entries = book.entries.filter((x) => x.id !== b.dataset.del)
+      saveBook('지웠어요')
+    }))
+  }
+
+  // 1분마다 · 다시 볼 때 새로 불러오기
+  setInterval(() => S && load(true), 60000)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && S && load(true))
+  if (S) load(); else showLogin()
+</script>
+</body>
+</html>
