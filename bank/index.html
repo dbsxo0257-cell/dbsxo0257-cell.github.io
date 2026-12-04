@@ -9,8 +9,8 @@
 <script>
   // ===================== ✏️ 선생님이 고칠 곳 =====================
   // Firebase 「웹 앱 등록」 화면의 firebaseConfig에서 apiKey · projectId를 붙여넣으세요
-  const API_KEY = 'AIzaSyBdWm7lTt5wEPwbvIWZqUfSeIUPI7WUE4M'
-  const PROJECT_ID = 'my-desk-649f5'
+  const API_KEY = '여기에-apiKey-붙여넣기'
+  const PROJECT_ID = '여기에-projectId-붙여넣기'
   // ================================================================
 </script>
 <style>
@@ -115,6 +115,28 @@
   .trade-row input { width: 76px; text-align: center; }
   .buy { background: #d9443a; } .sell { background: #2f6fed; }
   .wealth { font-size: 15px; margin-top: 6px; }
+  .wx { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .wx-now { font-size: 40px; line-height: 1; }
+  .wx-temp { font-size: 30px; font-weight: 800; }
+  .wx-hours { display: flex; gap: 6px; overflow-x: auto; margin-top: 10px; padding-bottom: 2px; }
+  .wx-hours div { flex: none; min-width: 52px; text-align: center; background: #f8f9fa; border-radius: 10px; padding: 6px 4px; font-size: 13px; }
+  .wx-hours b { display: block; font-size: 18px; }
+  .dust { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 13px; font-weight: 700; }
+  .dust.좋음 { background: #d0ebff; color: #1864ab; } .dust.보통 { background: #d3f9d8; color: #2b8a3e; }
+  .dust.나쁨 { background: #fff3bf; color: #b35c00; } .dust.매우나쁨 { background: #ffe3e3; color: #c92a2a; }
+  .vent { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #f1f8ff; font-weight: 700; }
+  .vent.lv2 { background: #fff9db; } .vent.lv3 { background: #fff0f0; }
+  .tchart { display: block; width: 100%; height: auto; margin-top: 8px; }
+  .treasury-card { padding: 14px 20px; }
+  .treasury-card .treasury-line { padding: 0; }
+  .tmonth { font-size: 14px; color: var(--muted); }
+  .fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: inherit; font-size: 15px; margin-top: 12px; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::before { content: '▸'; color: var(--muted); font-size: 13px; transition: transform .15s; }
+  .fold[open] > summary::before { transform: rotate(90deg); }
+  .wx-card .fold > summary { margin-top: 0; font-weight: 700; }
+  .wx-brief { font-weight: normal; }
+  .wx-brief b { font-size: 17px; }
   details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 6px; }
 </style>
 </head>
@@ -348,6 +370,13 @@
   $('#out').onclick = () => logout()
 
   const JOB_TABS = { shop: '🛒 가게 관리', bank: '🏦 예금 관리', tax: '🧾 국세청', lend: '📦 대여 관리', post: '📮 우체부' }
+  // 접기 · 펼치기 (화면을 새로 그려도 펼친 상태를 기억해요)
+  const foldOpen = (id, def) => { const v = localStorage.getItem('fold:' + id); return v === null ? def : v === '1' }
+  const fold = (id, summary, body, def = false) => `<details class="fold" data-fold="${id}" ${foldOpen(id, def) ? 'open' : ''}><summary>${summary}</summary>${body}</details>`
+  function bindFolds() {
+    document.querySelectorAll('[data-fold]').forEach((d) => d.addEventListener('toggle', () => localStorage.setItem('fold:' + d.dataset.fold, d.open ? '1' : '0')))
+  }
+
   function render() {
     applyTitle()
     $('#who').textContent = `${S.no}번`
@@ -371,6 +400,7 @@
     if (tab === 'job-tax') { $('#main').innerHTML = viewTax(); bindTax() }
     if (tab === 'job-lend') { $('#main').innerHTML = viewLendAdmin(); bindLendAdmin() }
     if (tab === 'job-post') { $('#main').innerHTML = viewPost(); bindPost() }
+    bindFolds()
   }
 
   // 🏠 홈: 오늘 내 일 · 아직 안 낸 것 · 국고 · 직업 · 신용도
@@ -381,7 +411,8 @@
     ${(acc.missing || []).length ? `<div class="card missing-card"><h2>📮 아직 안 낸 것 <span class="badge">${acc.missing.length}개</span></h2>
       <ul>${acc.missing.map((m) => `<li><b>${esc(m.title)}</b>${m.due ? ` <span class="sub">· 마감 ${md(m.due)}${left(m.due) < 0 ? ' 지났어요' : left(m.due) === 0 ? ' 오늘!' : ` D-${left(m.due)}`}</span>` : ''}</li>`).join('')}</ul>
       <p class="sub">다 냈다면 우체부에게 알려 주세요.</p></div>` : ''}
-    ${cls && typeof cls.treasury === 'number' ? `<div class="card treasury-line">🏛 우리 반 국고 <b>${money(cls.treasury)}</b><span class="sub">세금 · 자리세 · 건강보험료 · 가게 판매로 모인 반 전체의 돈이에요</span></div>` : ''}
+    ${viewWeather()}
+    ${viewTreasury()}
     <div class="grid">
       <div class="card"><h2>💳 내 통장</h2><p class="big">${money(acc.balance)}</p>
         <p class="sub">${acc.deposit ? `🏦 예금 ${money(acc.deposit)} · ` : ''}${stockValue() ? `📈 주식 ${money(stockValue())} · ` : ''}<a href="#" data-go="acct">거래 내역 보기 ›</a></p>
@@ -410,6 +441,51 @@
     <p class="sub" style="text-align:center">선생님 앱에서 ${acc.updatedAt ? new Date(acc.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}에 올린 기록이에요.</p>`
   }
 
+  // 📊 국고 6개월 그래프 (들어온 돈 초록 · 나간 돈 빨강 · 아래는 그달 끝 잔액)
+  function treasurySvg(rows) {
+    if (!rows || !rows.length) return ''
+    const W = 520, H = 170, top = 18, base = 130, colW = W / rows.length
+    const bw = Math.min(26, colW / 3.2)
+    const max = Math.max(1, ...rows.flatMap((r) => [r.in, r.out]))
+    const y = (v) => base - (v / max) * (base - top)
+    const n = (x) => Number(x).toLocaleString('ko-KR')
+    return `<svg class="tchart" viewBox="0 0 ${W} ${H}"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#dfe5ee"/>${rows.map((r, i) => {
+      const cx = colW * i + colW / 2
+      const tip = `${Number(r.m.slice(5))}월 · 들어온 돈 ${n(r.in)}${r.by && r.by.length ? ` (${r.by.map((b) => `${b.k} ${n(b.v)}`).join(' · ')})` : ''} · 나간 돈 ${n(r.out)} · 잔액 ${n(r.bal)}`
+      return `<g><title>${esc(tip)}</title>
+        <rect x="${cx - bw - 2}" y="${y(r.in)}" width="${bw}" height="${base - y(r.in)}" rx="3" fill="#40c057"/>
+        <rect x="${cx + 2}" y="${y(r.out)}" width="${bw}" height="${base - y(r.out)}" rx="3" fill="#fa5252"/>
+        ${r.in ? `<text x="${cx - bw / 2 - 2}" y="${y(r.in) - 4}" text-anchor="middle" font-size="11" fill="#4a5263">+${n(r.in)}</text>` : ''}
+        ${r.out ? `<text x="${cx + bw / 2 + 2}" y="${y(r.out) - 4}" text-anchor="middle" font-size="11" fill="#4a5263">−${n(r.out)}</text>` : ''}
+        <text x="${cx}" y="${base + 16}" text-anchor="middle" font-size="13" font-weight="700" fill="#2f3747">${Number(r.m.slice(5))}월</text>
+        <text x="${cx}" y="${base + 32}" text-anchor="middle" font-size="11" fill="#8a93a3">잔액 ${n(r.bal)}</text></g>`
+    }).join('')}</svg><p class="sub"><span style="color:#2b8a3e">■</span> 들어온 돈 <span style="color:#e03131">■</span> 나간 돈 · 막대를 누르고 있으면 어디서 들어왔는지 보여요</p>`
+  }
+  // 🏛 우리 반 국고 (모두): 잔액 + 이번 달 +/− + 펼치면 6개월 그래프
+  function viewTreasury() {
+    if (!cls || typeof cls.treasury !== 'number') return ''
+    const rows = cls.treasuryChart || []
+    const cur = rows[rows.length - 1]
+    return `<div class="card treasury-card"><div class="treasury-line">🏛 우리 반 국고 <b>${money(cls.treasury)}</b>
+      ${cur ? `<span class="tmonth">이번 달 <span class="in">+${money(cur.in)}</span> / <span class="out">−${money(cur.out)}</span></span>` : ''}</div>
+      <span class="sub">세금 · 자리세 · 건강보험료 · 가게 판매로 모인 반 전체의 돈이에요</span>
+      ${rows.length ? fold('treasury', '📊 6개월 그래프 보기', treasurySvg(rows)) : ''}</div>`
+  }
+  // ☀️ 오늘 날씨 (모두) + 🌬 오늘 환기 안내
+  function viewWeather() {
+    const w = cls && cls.weather
+    if (!w) return ''
+    const dust = (g) => `<span class="dust ${esc(g)}">${esc(g)}</span>`
+    // 접혀 있을 때: 한 줄 요약 · 펼치면: 자세히 + 시간별 + 환기
+    const brief = `<span class="wx-brief"><b>${w.icon} ${w.temp}°</b> ${esc(w.text)} · 최고 ${w.max}° / 최저 ${w.min}° · 미세먼지 ${dust(w.pm10g)}${w.vent && w.vent.level >= 0 ? ` · 🌬 ${w.vent.level <= 1 ? '환기 10분' : w.vent.level === 2 ? '환기 3분' : '환기 안 함'}` : ''}</span>`
+    const more = `<div class="wx" style="margin-top:10px"><span class="wx-now">${w.icon}</span><span class="wx-temp">${w.temp}°</span>
+        <span class="sub">${esc(w.text)} · 체감 ${w.feels}°<br>최고 ${w.max}° / 최저 ${w.min}° · 비 ${w.rain ?? 0}%</span>
+        <span>미세먼지 ${dust(w.pm10g)} · 초미세먼지 ${dust(w.pm25g)}</span></div>
+      ${(w.hours || []).length ? `<div class="wx-hours">${w.hours.map((h) => `<div>${h.h}시<b>${h.i}</b>${h.t}°${h.r ? `<br><span class="sub">☔${h.r}%</span>` : ''}</div>`).join('')}</div>` : ''}
+      ${w.vent ? `<div class="vent lv${w.vent.level}">🌬 오늘 환기: ${esc(w.vent.text)}</div>` : ''}`
+    return `<div class="card wx-card">${fold('weather', `오늘 날씨${w.place ? ` <span class="sub">${esc(w.place)}</span>` : ''} ${brief}`, more)}</div>`
+  }
+
   // ✅ 오늘 내 일 (체크박스 · 오늘만 · 오늘 안에만 취소) + 이번 달 현황
   function viewWork() {
     if (!acc.job) return ''
@@ -420,7 +496,9 @@
     else if (workDoc === undefined) box = `<div class="work-check rest"><span class="box"></span><div><b>${md(todayKey())} · ${esc(acc.job)}</b><br><span class="sub">오늘 체크를 불러오지 못했어요. 잠시 뒤 다시 와 주세요.</span></div></div>`
     else box = `<button class="work-check ${done ? 'on' : ''}" id="work-box"><span class="box">${done ? '✓' : ''}</span>
         <div><b>${md(todayKey())} · ${esc(acc.job)} 일을 했어요</b><br><span class="sub">${done ? '✅ 오늘 체크했어요! 잘못 눌렀다면 다시 눌러서 취소해요 (오늘만).' : esc(acc.jobDesc || '오늘 맡은 일을 다 했으면 눌러 주세요.')}</span></div></button>`
-    return `<div class="card work-card"><h2>✅ 오늘 내 일</h2>${box}${viewWorkMonth()}</div>`
+    const w = cls && cls.weather
+    const air = acc.air && !rest && w && w.vent ? `<div class="vent lv${w.vent.level}">🌬 공기질 관리 직원 · 오늘 할 일: ${esc(w.vent.text)}<br><span class="sub" style="font-weight:normal">미세먼지 ${esc(w.pm10g)} · 초미세먼지 ${esc(w.pm25g)} · 환기하고 나서 위의 체크를 눌러요</span></div>` : ''
+    return `<div class="card work-card"><h2>✅ 오늘 내 일</h2>${air}${box}${viewWorkMonth()}</div>`
   }
   // 이번 달 현황: 평일 달력 (오늘 칸은 지금 체크한 그대로)
   function viewWorkMonth() {
@@ -434,10 +512,10 @@
     const blanks = Array.from({ length: Math.max(0, first - 1) }, () => '<div class="c blank"></div>').join('')
     const icon = { ok: '✅', no: '❌', '': '·', off: '쉼', future: '', none: '–', 'today-empty': '☐' }
     const cls2 = { ok: 'ok', no: 'no', '': 'miss', off: 'off', future: 'future', none: 'none', 'today-empty': 'miss' }
-    return `<h2 style="margin-top:16px">📅 ${Number(w.month.slice(5))}월 내 일 현황 <span class="badge">✅ ${ok}일 / ${total}일</span></h2>
+    return fold('work-month', `<b>📅 ${Number(w.month.slice(5))}월 내 일 현황</b> <span class="badge">✅ ${ok}일 / ${total}일</span>`, `
       <div class="work-cal">${['월', '화', '수', '목', '금'].map((d) => `<div class="wd">${d}</div>`).join('')}${blanks}
       ${days.map((x) => `<div class="c ${cls2[x.s] || ''} ${x.d === t ? 'today' : ''}"><span>${Number(x.d.slice(8))}</span><i>${icon[x.s] ?? ''}</i></div>`).join('')}</div>
-      <p class="sub work-legend">✅ 했어요 · ❌ 안 했어요(선생님 확인) · · 체크 없음 · 쉼 쉬는 날 · 파란 테두리 = 오늘. 지난 날은 선생님만 고칠 수 있어요.</p>`
+      <p class="sub work-legend">✅ 했어요 · ❌ 안 했어요(선생님 확인) · · 체크 없음 · 쉼 쉬는 날 · 파란 테두리 = 오늘. 지난 날은 선생님만 고칠 수 있어요.</p>`)
   }
   // ⭐ 내 신용도
   function viewCredit() {
@@ -448,8 +526,8 @@
     return `<div class="card"><h2>⭐ 내 신용도</h2>
       <p class="credit-big">${c.score}점 <span class="grade g${c.grade}">${c.grade}등급</span></p>
       <p class="sub">예금 이율 <b>${bonus}</b> · 가정통신문을 마감일까지 내면 +1, 안 내면 −1이에요.</p>
-      ${(c.lines || []).length ? `<details><summary>최근 기록 보기</summary><table>${c.lines.map((l) => `<tr><td>${l.date ? md(l.date) : ''} · ${esc(l.title)} <span class="sub">${esc(l.why)}</span></td><td class="${l.p > 0 ? 'in' : l.p < 0 ? 'out' : 'sub'}">${l.p > 0 ? '+' + l.p : l.p}</td></tr>`).join('')}</table></details>` : ''}
-      ${grades.length ? `<details><summary>등급표 보기</summary><table>${grades.map((g, i) => `<tr><td><span class="grade g${i + 1}">${i + 1}등급</span> ${g.min}점 이상</td><td>${g.bonus > 0 ? '+' + g.bonus : g.bonus}%p</td></tr>`).join('')}</table></details>` : ''}
+      ${(c.lines || []).length ? fold('credit-lines', '최근 기록 보기', `<table>${c.lines.map((l) => `<tr><td>${l.date ? md(l.date) : ''} · ${esc(l.title)} <span class="sub">${esc(l.why)}</span></td><td class="${l.p > 0 ? 'in' : l.p < 0 ? 'out' : 'sub'}">${l.p > 0 ? '+' + l.p : l.p}</td></tr>`).join('')}</table>`) : ''}
+      ${grades.length ? fold('credit-grades', '등급표 보기', `<table>${grades.map((g, i) => `<tr><td><span class="grade g${i + 1}">${i + 1}등급</span> ${g.min}점 이상</td><td>${g.bonus > 0 ? '+' + g.bonus : g.bonus}%p</td></tr>`).join('')}</table>`) : ''}
     </div>`
   }
   function bindHome() {
@@ -847,7 +925,7 @@
     const uses = (taxDoc && taxDoc.uses) || []
     return `
     <div class="grid">
-      <div class="card"><h2>🏛 국고</h2><p class="big">${money(bal)}</p>
+      <div class="card"><h2>🏛 국고</h2><p class="big">${money(bal)}</p>${treasurySvg(cls.treasuryChart)}
         ${waiting ? `<p class="sub">반영 기다리는 사용 −${money(waiting)} · 쓸 수 있는 국고 <b>${money(can)}</b></p>` : '<p class="sub">반 전체를 위해 쓰는 돈이에요</p>'}</div>
       <div class="card"><h2>🧾 국고 사용 기록하기</h2>
         <div class="uses">${uses.map((u) => `<button class="use" data-use="${esc(u.id)}" ${u.amount > can ? 'disabled' : ''}><b>${esc(u.name)}</b><span>${money(u.amount)}</span></button>`).join('') || '<p class="empty">선생님이 정한 사용처가 아직 없어요</p>'}</div>
