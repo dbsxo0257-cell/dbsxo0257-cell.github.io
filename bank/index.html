@@ -64,7 +64,27 @@
   .use:hover:not(:disabled) { border-color: #2b8a3e; }
   .use:disabled { opacity: .4; cursor: not-allowed; }
   tr.done td { opacity: .55; }
+  .missing-card { border: 2px solid #ffd8a8; background: #fff9f0; }
+  .missing-card ul { margin: 4px 0 6px; padding-left: 20px; }
+  .missing-card li { margin: 3px 0; }
+  .miss { margin: 4px 0 10px; font-size: 16px; }
+  .miss b { color: #e8590c; font-size: 20px; }
+  .miss.all { color: #2b8a3e; font-weight: 700; }
+  .post-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .pno { position: relative; height: 52px; border: 2px solid #dee2e6; border-radius: 12px; background: white; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+  .pno.ok { background: #d3f9d8; border-color: #51cf66; color: #2b8a3e; }
+  .pno.na { background: #f1f3f5; color: #adb5bd; cursor: not-allowed; text-decoration: line-through; }
+  .pno.wait { border-style: dashed; }
+  .pno i { position: absolute; right: 3px; top: 1px; font-style: normal; font-size: 11px; }
   .treasury-line b { font-size: 20px; color: #2f62d6; }
+  .work-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border: 2px solid #b2f2bb; }
+  .work-card.done { background: #ebfbee; }
+  .work-card .grow b { font-size: 17px; }
+  .work-btn { font-size: 18px; padding: 14px 22px; border-radius: 14px; }
+  .credit-big { font-size: 30px; font-weight: 800; color: #7048e8; margin: 2px 0; }
+  .grade { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 14px; font-weight: 700; background: #eef1f5; color: #4a5263; vertical-align: middle; }
+  .grade.g1 { background: #fff3bf; color: #b35c00; } .grade.g2 { background: #d3f9d8; color: #2b8a3e; } .grade.g3 { background: #d0ebff; color: #1864ab; } .grade.g6 { background: #ffe3e3; color: #c92a2a; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -180,6 +200,27 @@
       body: JSON.stringify({ fields: toFs(data).mapValue.fields })
     })
   }
+  // 없을 때만 만들기 (✅ 오늘 내 일)
+  async function createAt(path, data) {
+    await api(docUrl(path) + '?currentDocument.exists=false', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await idToken()) },
+      body: JSON.stringify({ fields: toFs(data).mapValue.fields })
+    })
+  }
+  async function del(path) {
+    await api(docUrl(path), { method: 'DELETE', headers: { Authorization: 'Bearer ' + (await idToken()) } })
+  }
+  // ✅ 오늘 날짜 (주소에 넣는 모양: uid_2026-12-4)
+  const todayParts = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() } }
+  const workId = () => { const t = todayParts(); return `${S.uid}_${t.y}-${t.m}-${t.d}` }
+  // 오늘이 쉬는 날인지 (주말 · 선생님이 정한 쉬는 날)
+  function restToday() {
+    const w = new Date().getDay()
+    if (w === 0 || w === 6) return '주말'
+    if (((cls && cls.workOff) || []).includes(todayKey())) return '쉬는 날'
+    return ''
+  }
+
   // 신청 찾기: 칸 = 값 (보안 규칙에 맞게 꼭 조건을 붙여서 물어봐요)
   async function findRequests(field, value) {
     const r = await api(`${FS}/v1/projects/${PROJECT_ID}/databases/(default)/documents/classes/${S.code}:runQuery`, {
@@ -195,13 +236,15 @@
   }
 
   // ---------- 불러오기 ----------
-  let cls = null, me = null, acc = null, taxDoc = null, lendDoc = null
+  let cls = null, me = null, acc = null, taxDoc = null, lendDoc = null, postDoc = null
   let myReqs = [], jobReqs = [], sums = {}
+  let workDoc = undefined // ✅ 오늘 내 일 체크 (undefined = 아직 모름 · null = 안 함)
   let tab = 'home'
   async function load(quiet) {
     try {
       ;[cls, me, acc] = await Promise.all([get(''), get(`/members/${S.uid}`), get(`/accounts/${S.uid}`)])
       myReqs = await findRequests('uid', S.uid).catch(() => [])
+      workDoc = acc && acc.job ? await get('/work/' + workId()).catch(() => undefined) : undefined
       if (me && (me.tab === 'shop' || me.tab === 'bank')) {
         // 🛒 가게 관리 · 🏦 예금 관리: 맡은 신청 + 친구들 잔액 · 예금
         jobReqs = await findRequests('tab', me.tab).catch(() => [])
@@ -214,6 +257,10 @@
           findRequests('tab', 'lend').catch(() => []),
           list('summary').then((xs) => Object.fromEntries(xs.map((x) => [x.id, x]))).catch(() => ({}))
         ])
+      }
+      if (me && me.tab === 'post') {
+        // 📮 우체부: 지금 걷는 확인표 + 내가 한 체크
+        ;[postDoc, jobReqs] = await Promise.all([get('/jobs/post').catch(() => null), findRequests('tab', 'post').catch(() => [])])
       }
       if (me && me.tab === 'tax') {
         // 🧾 국세청: 국고 내역 + 국고 사용 기록
@@ -261,7 +308,7 @@
   function logout(msg) { sessionStorage.removeItem('bank'); S = null; showLogin(msg || '') }
   $('#out').onclick = () => logout()
 
-  const JOB_TABS = { shop: '🛒 가게 관리', bank: '🏦 예금 관리', tax: '🧾 국세청', lend: '📦 대여 관리' }
+  const JOB_TABS = { shop: '🛒 가게 관리', bank: '🏦 예금 관리', tax: '🧾 국세청', lend: '📦 대여 관리', post: '📮 우체부' }
   function render() {
     $('#who').textContent = `${S.no}번`
     $('#out').hidden = false
@@ -272,7 +319,7 @@
     $('#nav').innerHTML = tabs.map(([id, label, cls2]) => `<button data-t="${id}" class="${[tab === id ? 'on' : '', cls2 || ''].join(' ')}">${label}</button>`).join('')
     $('#nav').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.t; render() }))
     if (!acc) { $('#main').innerHTML = `<div class="card"><p class="empty">선생님 앱이 아직 내 통장을 올리지 않았어요. 잠시 뒤에 다시 와 주세요.</p></div>`; return }
-    if (tab === 'home') $('#main').innerHTML = viewHome()
+    if (tab === 'home') { $('#main').innerHTML = viewHome(); bindHome() }
     if (tab === 'dep') { $('#main').innerHTML = viewDeposit(); bindDeposit() }
     if (tab === 'rent') { $('#main').innerHTML = viewRent(); bindRent() }
     if (tab === 'shop') { $('#main').innerHTML = viewShop(); bindShop() }
@@ -280,6 +327,7 @@
     if (tab === 'job-bank') { $('#main').innerHTML = viewBankAdmin(); bindBankAdmin() }
     if (tab === 'job-tax') { $('#main').innerHTML = viewTax(); bindTax() }
     if (tab === 'job-lend') { $('#main').innerHTML = viewLendAdmin(); bindLendAdmin() }
+    if (tab === 'job-post') { $('#main').innerHTML = viewPost(); bindPost() }
   }
 
   // 🏠 내 통장
@@ -288,6 +336,10 @@
     const deps = acc.deposits || []
     const slip = acc.slip
     return `
+    ${viewWork()}
+    ${(acc.missing || []).length ? `<div class="card missing-card"><h2>📮 아직 안 낸 것 <span class="badge">${acc.missing.length}개</span></h2>
+      <ul>${acc.missing.map((m) => `<li><b>${esc(m.title)}</b>${m.due ? ` <span class="sub">· 마감 ${md(m.due)}${left(m.due) < 0 ? ' 지났어요' : left(m.due) === 0 ? ' 오늘!' : ` D-${left(m.due)}`}</span>` : ''}</li>`).join('')}</ul>
+      <p class="sub">다 냈다면 우체부에게 알려 주세요.</p></div>` : ''}
     ${cls && typeof cls.treasury === 'number' ? `<div class="card treasury-line">🏛 우리 반 국고 <b>${money(cls.treasury)}</b><span class="sub">세금 · 자리세 · 건강보험료 · 가게 판매로 모인 반 전체의 돈이에요</span></div>` : ''}
     <div class="grid">
       <div class="card"><h2>💳 내 통장</h2><p class="big">${money(acc.balance)}</p>
@@ -296,11 +348,59 @@
         ${acc.job ? `<p class="big" style="font-size:24px">${esc(acc.job)}</p><p class="sub">${esc(acc.jobDesc || '')}${acc.pay ? ` · 월급 ${money(acc.pay)}` : ''}</p>` : '<p class="empty">아직 직업이 없어요</p>'}
         ${nd ? `<p>💰 다음 월급날 <b>${md(nd)}</b> ${left(nd) === 0 ? '<span class="badge">오늘!</span>' : `<span class="badge">D-${left(nd)}</span>`}</p>` : ''}</div>
     </div>
+    ${viewCredit()}
     ${deps.length ? `<div class="card"><h2>🏦 내 예금</h2><table>${deps.map((d) => `<tr><td>${esc(d.name)}<br><span class="sub">${md(d.start)} 가입 · 이자 ${d.rate}%</span></td><td>${money(d.principal)}<br><span class="in">+${money(d.interest)}</span> · ${left(d.end) <= 0 ? '<b class="in">만기!</b>' : `만기 D-${left(d.end)}`}</td></tr>`).join('')}</table></div>` : ''}
     ${slip ? `<div class="card"><h2>🧾 ${md(slip.day)} 월급 명세서</h2><table>${slip.lines.map((l) => `<tr><td>${esc(l.memo)}</td><td class="${l.amount < 0 ? 'out' : 'in'}">${l.amount < 0 ? '−' : '+'}${money(Math.abs(l.amount))}</td></tr>`).join('')}<tr><td><b>실수령</b></td><td><b>${money(slip.net)}</b></td></tr></table></div>` : ''}
     <div class="card"><h2>📒 거래 내역 <span class="sub">최근 50개</span></h2>
       <table>${(acc.tx || []).map((t) => `<tr class="${t.reversed ? 'rev' : ''}"><td>${esc(String(t.date).slice(5).replace('-', '/'))} · ${esc(t.memo)}</td><td><span class="${t.amount < 0 ? 'out' : 'in'}">${t.amount < 0 ? '−' : '+'}${money(Math.abs(t.amount))}</span><br><span class="sub">잔액 ${money(t.bal)}</span></td></tr>`).join('') || '<tr><td class="empty">아직 거래가 없어요</td></tr>'}</table></div>
     <p class="sub" style="text-align:center">선생님 앱에서 ${acc.updatedAt ? new Date(acc.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}에 올린 기록이에요.</p>`
+  }
+
+  // ✅ 오늘 내 일 했어요 (직업이 있는 학생 · 오늘만 · 오늘 안에 취소 가능)
+  function viewWork() {
+    if (!acc.job) return ''
+    const rest = restToday()
+    if (rest) return `<div class="card work-card"><div class="grow"><b>💼 ${esc(acc.job)}</b><br><span class="sub">오늘은 ${rest}이라 체크하지 않아요 😊</span></div></div>`
+    if (workDoc === undefined) return `<div class="card work-card"><div class="grow"><b>💼 ${esc(acc.job)}</b><br><span class="sub">오늘 체크를 불러오지 못했어요. 잠시 뒤 다시 와 주세요.</span></div></div>`
+    const done = workDoc !== null
+    return `<div class="card work-card ${done ? 'done' : ''}">
+      <div class="grow"><b>💼 ${md(todayKey())} · ${esc(acc.job)}</b><br><span class="sub">${done ? '오늘 체크했어요! 잘못 눌렀다면 오늘 안에만 취소할 수 있어요.' : esc(acc.jobDesc || '오늘 맡은 일을 다 했으면 눌러 주세요.')}</span></div>
+      ${done ? '<span class="badge" style="font-size:15px">✅ 오늘 체크 완료</span> <button class="ghost" id="work-undo">취소</button>' : '<button class="primary work-btn" id="work-do">✅ 오늘 내 일 했어요</button>'}
+    </div>`
+  }
+  // ⭐ 내 신용도
+  function viewCredit() {
+    const c = acc.credit
+    if (!c) return ''
+    const grades = (cls && cls.grades) || []
+    const bonus = c.bonus > 0 ? `+${c.bonus}%p` : c.bonus < 0 ? `−${-c.bonus}%p` : '그대로'
+    return `<div class="card"><h2>⭐ 내 신용도</h2>
+      <p class="credit-big">${c.score}점 <span class="grade g${c.grade}">${c.grade}등급</span></p>
+      <p class="sub">예금 이율 <b>${bonus}</b> · 가정통신문을 마감일까지 내면 +1, 안 내면 −1이에요.</p>
+      ${(c.lines || []).length ? `<details><summary>최근 기록 보기</summary><table>${c.lines.map((l) => `<tr><td>${l.date ? md(l.date) : ''} · ${esc(l.title)} <span class="sub">${esc(l.why)}</span></td><td class="${l.p > 0 ? 'in' : l.p < 0 ? 'out' : 'sub'}">${l.p > 0 ? '+' + l.p : l.p}</td></tr>`).join('')}</table></details>` : ''}
+      ${grades.length ? `<details><summary>등급표 보기</summary><table>${grades.map((g, i) => `<tr><td><span class="grade g${i + 1}">${i + 1}등급</span> ${g.min}점 이상</td><td>${g.bonus > 0 ? '+' + g.bonus : g.bonus}%p</td></tr>`).join('')}</table></details>` : ''}
+    </div>`
+  }
+  function bindHome() {
+    const go = $('#work-do')
+    if (go) go.onclick = async () => {
+      go.disabled = true
+      try {
+        await createAt('/work/' + workId(), { uid: S.uid, no: S.no, ...todayParts() })
+        toast('✅ 오늘 체크했어요! 수고했어요 👍')
+      } catch (err) {
+        toast(err.status === 403 ? '❌ 오늘 날짜에만 체크할 수 있어요. 기기 날짜를 확인해 주세요.' : err.status === 409 || /ALREADY_EXISTS|FAILED_PRECONDITION/.test(err.code) ? '이미 체크했어요' : '❌ 체크하지 못했어요: ' + err.message, 4000)
+      }
+      await load(true)
+    }
+    const undo = $('#work-undo')
+    if (undo) undo.onclick = async () => {
+      if (!confirm('오늘 체크를 취소할까요?')) return
+      undo.disabled = true
+      try { await del('/work/' + workId()); toast('체크를 취소했어요') }
+      catch (err) { toast('❌ 취소하지 못했어요 (지난 날은 선생님만 고칠 수 있어요)', 4000) }
+      await load(true)
+    }
   }
 
   // ---------- 🛒 가게 (모두) ----------
@@ -382,6 +482,8 @@
   // ---------- 🏦 예금 (모두) ----------
   const DEP_TYPE = { deposit: '가입', cancel: '중도 해지', mature: '만기 지급' }
   const depReqs = () => myReqs.filter((r) => r.type in DEP_TYPE)
+  // 내 이율 = 상품 이율 + 신용 등급 %p (0% 밑으로는 안 내려가요)
+  const myRate = (p) => Math.max(0, (Number(p.rate) || 0) + ((acc && acc.credit && acc.credit.bonus) || 0))
   // 이 예금에 아직 끝나지 않은 해지 · 만기 신청이 있는지
   const busyDep = (reqs, depId) => reqs.find((r) => r.depId === depId && (r.type === 'cancel' || r.type === 'mature') && ['pending', 'approved', 'done'].includes(r.status))
   function viewDeposit() {
@@ -389,9 +491,11 @@
     const can = acc.balance - holding()
     const deps = acc.deposits || []
     const iAmBanker = me && me.tab === 'bank'
+    const cr = acc.credit
     return `
     <div class="card"><h2>🏦 예금 상품 <span class="sub">쓸 수 있는 돈 <b>${money(can)}</b></span></h2>
-      ${products.length ? `<table>${products.map((p) => `<tr><td><b>${esc(p.name)}</b><br><span class="sub">${p.days}일 · 이자 ${p.rate}% (100${U()} 넣으면 만기에 ${money(100 + Math.ceil(p.rate - 1e-9))})</span></td>
+      ${cr ? `<p class="sub">⭐ 내 신용 <span class="grade g${cr.grade}">${cr.grade}등급</span> → 이율 ${cr.bonus > 0 ? `<b class="in">+${cr.bonus}%p</b>` : cr.bonus < 0 ? `<b class="out">−${-cr.bonus}%p</b>` : '그대로'} (가입할 때 정해져서 만기까지 그대로예요)</p>` : ''}
+      ${products.length ? `<table>${products.map((p) => `<tr><td><b>${esc(p.name)}</b><br><span class="sub">${p.days}일 · 이자 ${myRate(p) !== p.rate ? `<s>${p.rate}%</s> <b class="in">${myRate(p)}%</b>` : `${p.rate}%`} (100${U()} 넣으면 만기에 ${money(100 + Math.ceil(myRate(p) - 1e-9))})</span></td>
         <td><input type="number" min="50" step="50" placeholder="50단위" data-amt="${esc(p.id)}" style="width:100px" /> <button class="primary" data-join="${esc(p.id)}">가입 신청</button></td></tr>`).join('')}</table>` : '<p class="empty">아직 예금 상품이 없어요</p>'}
       <p class="sub">예금은 50단위로 넣어요. 이자에 소수가 나오면 올려 줘요. 신청하면 은행원이 승인하고, 1분쯤 뒤에 통장에서 예금으로 옮겨져요. 만기가 되면 은행원이 원금 + 이자를 지급해요. 중간에 찾으면(중도 해지) 원금만 돌려받아요.</p>
     </div>
@@ -419,10 +523,11 @@
       if (n <= 0) return toast('넣을 금액을 적어 주세요')
       if (n % 50) return toast('예금은 50단위로 넣어 주세요 (50, 100, 150 …)')
       if (n > acc.balance - holding()) return toast(`돈이 모자라요 (쓸 수 있는 돈 ${money(acc.balance - holding())})`)
-      if (!confirm(`${p.name}에 ${money(n)}을 넣을까요?\n${p.days}일 뒤 만기에 ${money(n + Math.ceil((n * p.rate) / 100 - 1e-9))}이 돼요.`)) return
+      const rate = myRate(p)
+      if (!confirm(`${p.name}에 ${money(n)}을 넣을까요? (이율 ${rate}%)\n${p.days}일 뒤 만기에 ${money(n + Math.ceil((n * rate) / 100 - 1e-9))}이 돼요.`)) return
       b.disabled = true
       try {
-        await create('requests', { uid: S.uid, no: S.no, tab: 'bank', type: 'deposit', productId: p.id, name: p.name, amount: n, rate: p.rate, days: p.days, status: 'pending', createdAt: new Date().toISOString() })
+        await create('requests', { uid: S.uid, no: S.no, tab: 'bank', type: 'deposit', productId: p.id, name: p.name, amount: n, rate, days: p.days, status: 'pending', createdAt: new Date().toISOString() })
         toast('🏦 가입 신청했어요! 은행원이 승인하면 반영돼요')
         await load(true)
       } catch (err) { toast('❌ 신청하지 못했어요: ' + err.message, 4000); b.disabled = false }
@@ -441,6 +546,52 @@
       if (!confirm('이 신청을 취소할까요?')) return
       try { await patchFields(`/requests/${b.dataset.cancel}`, { status: 'cancelled' }); toast('신청을 취소했어요'); await load(true) }
       catch (err) { toast('❌ 취소하지 못했어요 (이미 처리됐을 수 있어요)', 4000); await load(true) }
+    }))
+  }
+
+  // ---------- 📮 우체부 (이번 달 우체부) ----------
+  // 확인표 상태 = 올라온 표 + 아직 반영 안 된 내 체크 (누른 대로 바로 보이게)
+  function postSheets() {
+    const sheets = ((postDoc && postDoc.sheets) || []).map((sh) => ({ ...sh, items: sh.items.map((x) => ({ ...x })) }))
+    const waiting = jobReqs.filter((r) => r.type === 'check' && r.status === 'approved').slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+    waiting.forEach((r) => {
+      const sh = sheets.find((x) => x.id === r.sheetId)
+      const it = sh && sh.items.find((x) => Number(x.no) === Number(r.sno))
+      if (it && it.m !== 'na') {
+        it.m = r.mark === 'ok' ? 'ok' : ''
+        it.wait = true
+      }
+    })
+    return sheets
+  }
+  function viewPost() {
+    const sheets = postSheets()
+    if (!sheets.length) return '<div class="card"><h2>📮 우체부</h2><p class="empty">지금 걷는 확인표가 없어요. 선생님이 확인표를 만들면 여기에 보여요.</p></div>'
+    return sheets.map((sh) => {
+      const target = sh.items.filter((x) => x.m !== 'na')
+      const done = target.filter((x) => x.m === 'ok')
+      const miss = target.filter((x) => x.m !== 'ok')
+      return `<div class="card"><h2>📮 ${esc(sh.title)} <span class="badge">${done.length} / ${target.length}</span>${sh.due ? ` <span class="sub">마감 ${md(sh.due)}</span>` : ''}</h2>
+        ${miss.length ? `<p class="miss">아직 안 낸 번호: <b>${miss.map((x) => x.no).join(', ')}</b></p>` : '<p class="miss all">🎉 모두 냈어요!</p>'}
+        <div class="post-grid">${sh.items.map((x) => `<button class="pno ${x.m === 'ok' ? 'ok' : x.m === 'na' ? 'na' : ''}${x.wait ? ' wait' : ''}" data-sheet="${esc(sh.id)}" data-no="${x.no}" ${x.m === 'na' ? 'disabled title="해당 없음"' : ''}>${x.no}${x.m === 'ok' ? '<i>✅</i>' : ''}</button>`).join('')}</div>
+        <p class="sub">번호를 누르면 「냈어요 ✅」가 되고, 한 번 더 누르면 풀려요. 1분쯤 뒤 선생님 제출 확인표에 반영돼요.</p>
+      </div>`
+    }).join('')
+  }
+  function bindPost() {
+    document.querySelectorAll('[data-sheet]').forEach((b) => (b.onclick = async () => {
+      const sh = postSheets().find((x) => x.id === b.dataset.sheet)
+      const it = sh && sh.items.find((x) => String(x.no) === b.dataset.no)
+      if (!it || it.m === 'na') return
+      const mark = it.m === 'ok' ? '' : 'ok'
+      const now = new Date().toISOString()
+      const data = { uid: S.uid, no: S.no, tab: 'post', type: 'check', sheetId: sh.id, name: sh.title, sno: Number(it.no), mark, status: 'approved', decidedBy: S.uid, decidedAt: now, createdAt: now }
+      b.disabled = true
+      try {
+        const id = await create('requests', data)
+        jobReqs.unshift({ id, ...data }) // 누른 대로 바로 보이게
+        render()
+      } catch (err) { toast('❌ 체크하지 못했어요: ' + err.message, 4000); b.disabled = false }
     }))
   }
 
@@ -603,7 +754,8 @@
       ;(x.deps || []).forEach((d) => { if (left(d.end) <= 0 && !busyDep(jobReqs, d.id)) due.push({ uid, no: x.no, ...d }) })
     })
     due.sort((a, b) => a.no - b.no)
-    const line = (r) => r.type === 'deposit' ? `${esc(r.name)} <b>가입</b> · <b>${money(r.amount)}</b>` : `${esc(r.name)} <b>${DEP_TYPE[r.type]}</b> · 원금 ${money(r.amount)}`
+    const gradeOf = (uid) => (sums[uid] && sums[uid].grade ? ` <span class="grade g${sums[uid].grade}">${sums[uid].grade}등급</span>` : '')
+    const line = (r) => r.type === 'deposit' ? `${esc(r.name)} <b>가입</b> · <b>${money(r.amount)}</b> · 이율 ${r.rate}%${gradeOf(r.uid)}` : `${esc(r.name)} <b>${DEP_TYPE[r.type]}</b> · 원금 ${money(r.amount)}`
     return `
     <div class="card"><h2>🏦 예금 관리 <span class="badge">대기 ${wait.length}건</span></h2>
       <p class="sub">${esc(acc.job)}이 예금 가입 · 중도 해지 신청을 승인하거나 거절해요. 승인하면 1분쯤 뒤 선생님 앱이 반영해요. 내 신청은 여기에 안 보여요.</p>
@@ -641,7 +793,7 @@
 
   // 1분마다 · 다시 볼 때 새로 불러오기
   setInterval(() => S && load(true), 60000)
-  setInterval(() => S && ['shop', 'dep', 'rent', 'job-shop', 'job-bank', 'job-tax', 'job-lend'].includes(tab) && load(true), 20000) // 가게 · 예금 화면은 20초마다
+  setInterval(() => S && ['shop', 'dep', 'rent', 'job-shop', 'job-bank', 'job-tax', 'job-lend', 'job-post'].includes(tab) && load(true), 20000) // 가게 · 예금 화면은 20초마다
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && S && load(true))
   if (S) load(); else showLogin()
 </script>
