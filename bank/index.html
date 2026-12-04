@@ -104,6 +104,17 @@
   .credit-big { font-size: 30px; font-weight: 800; color: #7048e8; margin: 2px 0; }
   .grade { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 14px; font-weight: 700; background: #eef1f5; color: #4a5263; vertical-align: middle; }
   .grade.g1 { background: #fff3bf; color: #b35c00; } .grade.g2 { background: #d3f9d8; color: #2b8a3e; } .grade.g3 { background: #d0ebff; color: #1864ab; } .grade.g6 { background: #ffe3e3; color: #c92a2a; }
+  .stock-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .stock-price { font-size: 30px; font-weight: 800; margin: 2px 0; }
+  .stock-price small { font-size: 14px; color: var(--muted); }
+  .up { color: #d9443a; font-weight: 700; } .down { color: #2f6fed; font-weight: 700; }
+  .spark { display: block; width: 100%; height: 56px; margin: 6px 0; }
+  .mkt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
+  .mkt.open { color: #2b8a3e; } .mkt.closed { color: #868e96; }
+  .trade-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .trade-row input { width: 76px; text-align: center; }
+  .buy { background: #d9443a; } .sell { background: #2f6fed; }
+  .wealth { font-size: 15px; margin-top: 6px; }
   details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 6px; }
 </style>
 </head>
@@ -342,6 +353,7 @@
     $('#who').textContent = `${S.no}번`
     $('#out').hidden = false
     const tabs = [['home', '🏠 홈'], ['acct', '💳 내 통장'], ['shop', '🛒 가게'], ['dep', '🏦 은행'], ['rent', '📦 대여']]
+    if (cls && cls.stock && cls.stock.on) tabs.push(['stock', '📈 주식'])
     if (me && me.tab && JOB_TABS[me.tab]) tabs.push(['job-' + me.tab, JOB_TABS[me.tab], 'job'])
     if (!tabs.some(([id]) => id === tab)) tab = 'home'
     $('#nav').hidden = false
@@ -350,6 +362,7 @@
     if (!acc) { $('#main').innerHTML = `<div class="card"><p class="empty">선생님 앱이 아직 내 통장을 올리지 않았어요. 잠시 뒤에 다시 와 주세요.</p></div>`; return }
     if (tab === 'home') { $('#main').innerHTML = viewHome(); bindHome() }
     if (tab === 'acct') $('#main').innerHTML = viewAccount()
+    if (tab === 'stock') { $('#main').innerHTML = viewStock(); bindStock() }
     if (tab === 'dep') { $('#main').innerHTML = viewDeposit(); bindDeposit() }
     if (tab === 'rent') { $('#main').innerHTML = viewRent(); bindRent() }
     if (tab === 'shop') { $('#main').innerHTML = viewShop(); bindShop() }
@@ -371,7 +384,8 @@
     ${cls && typeof cls.treasury === 'number' ? `<div class="card treasury-line">🏛 우리 반 국고 <b>${money(cls.treasury)}</b><span class="sub">세금 · 자리세 · 건강보험료 · 가게 판매로 모인 반 전체의 돈이에요</span></div>` : ''}
     <div class="grid">
       <div class="card"><h2>💳 내 통장</h2><p class="big">${money(acc.balance)}</p>
-        <p class="sub">${acc.deposit ? `🏦 예금 ${money(acc.deposit)} · ` : ''}<a href="#" data-go="acct">거래 내역 보기 ›</a></p></div>
+        <p class="sub">${acc.deposit ? `🏦 예금 ${money(acc.deposit)} · ` : ''}${stockValue() ? `📈 주식 ${money(stockValue())} · ` : ''}<a href="#" data-go="acct">거래 내역 보기 ›</a></p>
+        ${acc.deposit || stockValue() ? `<p class="wealth">💰 내 재산 <b>${money(acc.balance + (acc.deposit || 0) + stockValue())}</b></p>` : ''}</div>
       <div class="card"><h2>💼 이번 달 직업</h2>
         ${acc.job ? `<p class="big" style="font-size:24px">${esc(acc.job)}</p><p class="sub">${esc(acc.jobDesc || '')}${acc.pay ? ` · 월급 ${money(acc.pay)}` : ''}</p>` : '<p class="empty">아직 직업이 없어요</p>'}
         ${nd ? `<p>💰 다음 월급날 <b>${md(nd)}</b> ${left(nd) === 0 ? '<span class="badge">오늘!</span>' : `<span class="badge">D-${left(nd)}</span>`}</p>` : ''}</div>
@@ -387,7 +401,7 @@
     return `
     <div class="grid">
       <div class="card"><h2>💳 통장 잔액</h2><p class="big">${money(acc.balance)}</p>
-        ${acc.deposit ? `<p class="sub">🏦 예금 ${money(acc.deposit)} · 모두 합치면 <b>${money(acc.balance + acc.deposit)}</b></p>` : '<p class="sub">예금 없음</p>'}</div>
+        ${acc.deposit || stockValue() ? `<p class="sub">${acc.deposit ? `🏦 예금 ${money(acc.deposit)} · ` : ''}${stockValue() ? `📈 주식 ${money(stockValue())} · ` : ''}내 재산 <b>${money(acc.balance + (acc.deposit || 0) + stockValue())}</b></p>` : '<p class="sub">예금 · 주식 없음</p>'}</div>
       ${slip ? `<div class="card"><h2>🧾 ${md(slip.day)} 월급 명세서</h2><table>${slip.lines.map((l) => `<tr><td>${esc(l.memo)}</td><td class="${l.amount < 0 ? 'out' : 'in'}">${l.amount < 0 ? '−' : '+'}${money(Math.abs(l.amount))}</td></tr>`).join('')}<tr><td><b>실수령</b></td><td><b>${money(slip.net)}</b></td></tr></table></div>` : ''}
     </div>
     ${deps.length ? `<div class="card"><h2>🏦 내 예금</h2><table>${deps.map((d) => `<tr><td>${esc(d.name)}<br><span class="sub">${md(d.start)} 가입 · 이자 ${d.rate}%</span></td><td>${money(d.principal)}<br><span class="in">+${money(d.interest)}</span> · ${left(d.end) <= 0 ? '<b class="in">만기!</b>' : `만기 D-${left(d.end)}`}</td></tr>`).join('')}</table></div>` : ''}
@@ -461,12 +475,94 @@
     }
   }
 
+  // ---------- 📈 주식 (모두) ----------
+  const stockValue = () => (acc && acc.stock && acc.stock.value) || 0
+  const f1 = (x) => (x === null || x === undefined ? '-' : Number(x).toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
+  // 지금 거래할 수 있나: 평일 9:00~15:30 · 장이 쉬는 날 아님
+  function marketOpen() {
+    const st = cls && cls.stock
+    if (!st || !st.on) return [false, '주식을 쉬고 있어요']
+    const d = new Date(), w = d.getDay(), mins = d.getHours() * 60 + d.getMinutes()
+    if (w === 0 || w === 6) return [false, '주말에는 장이 쉬어요']
+    if (st.today === todayKey() && st.closedToday) return [false, '오늘은 장이 쉬어요']
+    if (mins < 540) return [false, '9시에 장이 열려요']
+    if (mins >= 930) return [false, '오늘 장이 끝났어요 (15:30)']
+    return [true, '']
+  }
+  const myStockReqs = () => myReqs.filter((r) => r.type === 'stock')
+  const heldQty = (id) => { const h = ((acc.stock && acc.stock.items) || []).find((x) => x.id === id); return h ? h.qty : 0 }
+  const sellingQty = (id) => myStockReqs().filter((r) => r.item === id && r.side === 'sell' && r.status === 'approved').reduce((s, r) => s + (r.qty || 0), 0)
+  function sparkSvg(hist) {
+    if (!hist || hist.length < 2) return ''
+    const vs = hist.map((x) => x.v), min = Math.min(...vs), max = Math.max(...vs), w = 300, h = 56
+    const pts = vs.map((v, i) => `${(i / (vs.length - 1)) * w},${max === min ? h / 2 : h - ((v - min) / (max - min)) * (h - 8) - 4}`).join(' ')
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${vs[vs.length - 1] >= vs[0] ? '#d9443a' : '#2f6fed'}" stroke-width="2.5"/></svg>`
+  }
+  function viewStock() {
+    const st = cls.stock
+    const [open, why] = marketOpen()
+    const fee = Number(st.fee) || 0
+    const mine = acc.stock || { items: [], value: 0, cost: 0, trades: [] }
+    const gain = mine.value - mine.cost
+    const waiting = myStockReqs().filter((r) => r.status === 'approved')
+    return `
+    <div class="card"><div class="mkt ${open ? 'open' : 'closed'}">${open ? '🟢 지금 거래할 수 있어요 (평일 9:00~15:30)' : `⏸ ${esc(why)}`}
+      <span class="sub" style="font-weight:normal">쓸 수 있는 돈 <b>${money(acc.balance - holding())}</b>${fee ? ` · 수수료 ${fee}%` : ''}</span></div>
+      ${st.today !== todayKey() ? '<p class="sub">⚠ 오늘 가격이 아직 안 올라왔어요. 선생님 앱이 켜지면 오늘 가격으로 바뀌어요. 거래는 오늘 가격으로 계산돼요.</p>' : ''}</div>
+    <div class="stock-grid">${(st.items || []).map((it) => {
+      const diff = it.price !== null && it.prev !== null ? Math.round((it.price - it.prev) * 10) / 10 : null
+      const have = heldQty(it.id)
+      return `<div class="card"><h2>${it.icon} ${esc(it.name)} <span class="sub">${it.id === 'usd' ? '원/달러 환율' : '코스피 지수'}</span></h2>
+        <p class="stock-price">${f1(it.price)}<small>${U()}</small>
+        ${diff !== null ? `<span class="${diff > 0 ? 'up' : diff < 0 ? 'down' : 'sub'}" style="font-size:15px"> ${diff > 0 ? '▲' : diff < 0 ? '▼' : '–'} ${f1(Math.abs(diff))} (${it.prev ? ((diff / it.prev) * 100).toFixed(1) : '0.0'}%)</span>` : ''}</p>
+        <p class="sub">오늘 하루 같은 가격이에요 · 지난 한 달</p>${sparkSvg(it.hist)}
+        <p class="sub">내 주식 <b>${have}주</b></p>
+        <div class="trade-row"><input type="number" min="1" max="100" value="1" data-q="${esc(it.id)}" />주
+          <button class="primary buy" data-trade="buy" data-item="${esc(it.id)}" ${open && it.price ? '' : 'disabled'}>사기</button>
+          <button class="primary sell" data-trade="sell" data-item="${esc(it.id)}" ${open && it.price && have > 0 ? '' : 'disabled'}>팔기</button></div>
+      </div>`
+    }).join('')}</div>
+    <div class="card"><h2>🎒 내 주식 ${mine.value ? `<span class="badge">${money(mine.value)}</span>` : ''}</h2>
+      ${mine.items.length ? `<table>${mine.items.map((x) => `<tr><td>${x.icon} ${esc(x.name)} <b>${x.qty}주</b><br><span class="sub">산 값 평균 ${f1(x.avg)} · 지금 ${f1(x.price)}</span></td>
+        <td>${money(x.value)}<br><span class="${x.gain > 0 ? 'up' : x.gain < 0 ? 'down' : 'sub'}">${x.gain > 0 ? '+' : ''}${money(x.gain)}</span></td></tr>`).join('')}
+        <tr><td><b>합계</b></td><td><b>${money(mine.value)}</b><br><span class="${gain > 0 ? 'up' : gain < 0 ? 'down' : 'sub'}">${gain > 0 ? '+' : ''}${money(gain)}${mine.cost ? ` (${((gain / mine.cost) * 100).toFixed(1)}%)` : ''} ${gain > 0 ? '😀' : gain < 0 ? '😢' : ''}</span></td></tr></table>` : '<p class="empty">아직 가진 주식이 없어요</p>'}
+      ${waiting.length ? `<p class="sub">⏳ 반영 기다리는 거래 ${waiting.length}건 (1분쯤 걸려요)</p>` : ''}
+    </div>
+    <div class="card"><h2>📋 내 주식 거래</h2>
+      <table>${myStockReqs().slice(0, 30).map((r) => `<tr><td>${esc(r.name || '')}<br><span class="sub">${timeOf(r.createdAt)}${r.result ? ` · ${esc(r.result)}` : ''}</span></td><td>${chip(r.status)}</td></tr>`).join('') || '<tr><td class="empty">아직 거래가 없어요</td></tr>'}</table>
+      <p class="sub">사기 · 팔기를 누르면 바로 확정되고, 1분쯤 뒤에 통장에 반영돼요. 거래 금액은 「가격 × 수량」을 반올림해요.</p>
+    </div>`
+  }
+  function bindStock() {
+    document.querySelectorAll('[data-trade]').forEach((b) => (b.onclick = async () => {
+      const [open, why] = marketOpen()
+      if (!open) return toast('⏸ ' + why)
+      const it = cls.stock.items.find((x) => x.id === b.dataset.item)
+      const qty = Math.round(Number(document.querySelector(`[data-q="${b.dataset.item}"]`).value) || 0)
+      if (!it || !it.price) return toast('가격이 아직 없어요')
+      if (qty < 1 || qty > 100) return toast('1~100주 사이로 넣어 주세요')
+      const buy = b.dataset.trade === 'buy'
+      const amount = Math.round(it.price * qty + 1e-9)
+      const fee = Math.round((amount * (Number(cls.stock.fee) || 0)) / 100 + 1e-9)
+      if (buy && amount + fee > acc.balance - holding()) return toast(`돈이 모자라요 (필요 ${money(amount + fee)})`)
+      if (!buy && qty > heldQty(it.id) - sellingQty(it.id)) return toast(`팔 수 있는 주식은 ${heldQty(it.id) - sellingQty(it.id)}주예요`)
+      if (!confirm(`${it.icon} ${it.name} ${qty}주를 ${buy ? '살까요' : '팔까요'}?\n1주 ${f1(it.price)} × ${qty}주 = ${money(amount)}${fee ? `\n수수료 ${money(fee)}` : ''}\n${buy ? `통장에서 ${money(amount + fee)}이 빠져요.` : `통장에 ${money(amount - fee)}이 들어와요.`}`)) return
+      b.disabled = true
+      const now = new Date().toISOString()
+      try {
+        await create('requests', { uid: S.uid, no: S.no, tab: 'stock', type: 'stock', side: buy ? 'buy' : 'sell', item: it.id, qty, price: it.price, amount: buy ? amount + fee : amount - fee, name: `${it.icon} ${it.name} ${qty}주 ${buy ? '사기' : '팔기'}`, ...todayParts(), status: 'approved', decidedBy: S.uid, decidedAt: now, createdAt: now })
+        toast(buy ? '📈 샀어요! 1분쯤 뒤 통장에 반영돼요' : '💰 팔았어요! 1분쯤 뒤 통장에 들어와요')
+      } catch (err) { toast(err.status === 403 ? '❌ 지금은 거래할 수 없어요 (장 시간 · 기기 날짜를 확인해 주세요)' : '❌ 거래하지 못했어요: ' + err.message, 4000) }
+      await load(true)
+    }))
+  }
+
   // ---------- 🛒 가게 (모두) ----------
   const STATUS = { pending: ['⏳ 대기', '#b86b00'], approved: ['✅ 승인됨 · 반영 대기', '#2f62d6'], done: ['🧾 반영 완료', '#2b8a3e'], failed: ['⚠️ 반영 못 함', '#c92a2a'], rejected: ['❌ 거절', '#c92a2a'], cancelled: ['↩ 취소함', '#8a93a3'], refunded: ['↩ 선생님이 취소', '#8a93a3'] }
   const chip = (st) => { const [t, c] = STATUS[st] || [st, '#6b7487']; return `<span class="badge" style="background:${c}1a;color:${c}">${t}</span>` }
   const timeOf = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
   // 쓸 수 있는 돈 = 잔액 − 아직 반영 안 된 내 신청
-  const holding = () => myReqs.filter((r) => (r.status === 'pending' || r.status === 'approved') && ['buy', 'deposit', 'rent'].includes(r.type)).reduce((s, r) => s + (r.type === 'buy' ? r.total || 0 : r.type === 'rent' ? r.fee || 0 : r.amount || 0), 0)
+  const holding = () => myReqs.filter((r) => (r.status === 'pending' || r.status === 'approved') && (['buy', 'deposit', 'rent'].includes(r.type) || (r.type === 'stock' && r.side === 'buy'))).reduce((s, r) => s + (r.type === 'buy' ? r.total || 0 : r.type === 'rent' ? r.fee || 0 : r.amount || 0), 0)
   function viewShop() {
     const items = (cls && cls.shop && cls.shop.items) || []
     const can = acc.balance - holding()
@@ -851,7 +947,7 @@
 
   // 1분마다 · 다시 볼 때 새로 불러오기
   setInterval(() => S && load(true), 60000)
-  setInterval(() => S && ['shop', 'dep', 'rent', 'job-shop', 'job-bank', 'job-tax', 'job-lend', 'job-post'].includes(tab) && load(true), 20000) // 가게 · 예금 화면은 20초마다
+  setInterval(() => S && ['shop', 'dep', 'rent', 'stock', 'job-shop', 'job-bank', 'job-tax', 'job-lend', 'job-post'].includes(tab) && load(true), 20000) // 가게 · 예금 화면은 20초마다
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && S && load(true))
   if (S) load(); else showLogin()
 </script>
