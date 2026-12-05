@@ -1016,7 +1016,7 @@
       const n = Math.round(Number($('#tx-amt').value) || 0)
       if (!why) return toast('어디에 썼는지 적어 주세요')
       if (n <= 0) return toast('금액을 적어 주세요')
-      record('기타: ' + why, n, '', go)
+      record(why, n, '', go)
     }
   }
 
