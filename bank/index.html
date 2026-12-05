@@ -127,6 +127,19 @@
   .vent { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: #f1f8ff; font-weight: 700; }
   .vent.lv2 { background: #fff9db; } .vent.lv3 { background: #fff0f0; }
   .tchart { display: block; max-width: 100%; margin-top: 8px; }
+  .notice-card { background: #fff9db; border: 1px solid #ffe066; }
+  .notice-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 16px; }
+  .notice-text { margin: 6px 0 0; font-size: 16px; line-height: 1.55; white-space: pre-wrap; word-break: keep-all; }
+  .sch-card { padding: 14px 20px; }
+  .sch-brief { font-size: 14px; }
+  .sch { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
+  .sch h3 { font-size: 15px; margin: 0 0 6px; }
+  .sch-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .sch-table td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: left !important; white-space: nowrap; }
+  .sch-n { width: 48px; color: var(--muted); } .sch-t { width: 52px; color: var(--muted); font-size: 13px; }
+  .sch-now td { background: var(--soft); } .sch-now b { color: var(--accent); }
+  .meal { margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 1.7; }
+  @media (max-width: 560px) { .sch { grid-template-columns: 1fr; } }
   .tcol { cursor: pointer; } .thit { fill: transparent; } .thit.on { fill: #e7efff; stroke: #b9cdfa; }
   .tdetail { margin: 8px 0 6px; padding: 12px 14px; border: 1px solid #d9e3f5; border-radius: 12px; background: #f7faff; }
   .thead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
@@ -418,11 +431,13 @@
   function viewHome() {
     const nd = acc.nextPayday
     return `
+    ${viewNotice()}
     ${viewWork()}
     ${(acc.missing || []).length ? `<div class="card missing-card"><h2>📮 아직 안 낸 것 <span class="badge">${acc.missing.length}개</span></h2>
       <ul>${acc.missing.map((m) => `<li><b>${esc(m.title)}</b>${m.due ? ` <span class="sub">· 마감 ${md(m.due)}${left(m.due) < 0 ? ' 지났어요' : left(m.due) === 0 ? ' 오늘!' : ` D-${left(m.due)}`}</span>` : ''}</li>`).join('')}</ul>
       <p class="sub">다 냈다면 우체부에게 알려 주세요.</p></div>` : ''}
     ${viewWeather()}
+    ${viewSchedule()}
     ${viewTreasury()}
     <div class="grid">
       <div class="card"><h2>💳 내 통장</h2><p class="big">${money(acc.balance)}</p>
@@ -512,6 +527,38 @@
       ${cur ? `<span class="tmonth">이번 달 <span class="in">+${money(cur.in)}</span> / <span class="out">−${money(cur.out)}</span></span>` : ''}</div>
       <span class="sub">세금 · 자리세 · 건강보험료 · 가게 판매로 모인 반 전체의 돈이에요</span>
       ${rows.length ? fold('treasury', '📊 6개월 그래프 보기', treasurySvg(rows)) : ''}</div>`
+  }
+  // 📢 선생님 공지 (모두 · 홈 맨 위) — 「언제까지」가 지났으면 안 보여요
+  function viewNotice() {
+    const n = cls && cls.notice
+    if (!n || !n.text || (n.until && n.until < todayKey())) return ''
+    const when = n.at ? `${new Date(n.at).getMonth() + 1}/${new Date(n.at).getDate()}` : ''
+    return `<div class="card notice-card"><div class="notice-head"><b>📢 선생님 공지</b><span class="sub">${when}</span></div><p class="notice-text">${esc(n.text)}</p></div>`
+  }
+  // 📅 시간표 · 🍚 급식 (모두) — 오늘 수업이 끝나면 다음 수업일 것을 보여 줘요
+  function viewSchedule() {
+    const days = (cls && cls.sched) || []
+    const t = todayKey()
+    const now = new Date()
+    const min = now.getHours() * 60 + now.getMinutes()
+    const toMin = (s) => { const [h, m] = String(s || '0:0').split(':').map(Number); return h * 60 + m }
+    const endOf = (d) => (d.periods.length ? toMin(d.periods[d.periods.length - 1].end) : 13 * 60)
+    const d = days.find((x) => x.date === t && min < endOf(x)) || days.find((x) => x.date > t)
+    if (!d) return ''
+    const isToday = d.date === t
+    const label = isToday ? '오늘' : left(d.date) === 1 ? '내일' : `${md(d.date)}(${d.day})`
+    const p = d.periods || []
+    const meal = d.meal
+    const brief = `<span class="sch-brief">${p.length ? `${p.map((x) => esc(x.subj)).join(' · ')} <span class="sub">(${p.length}교시)</span>` : '<span class="sub">시간표가 비어 있어요</span>'} · 🍚 ${meal && meal.dishes.length ? `${esc(meal.dishes[0])}${meal.dishes.length > 1 ? ` 외 ${meal.dishes.length - 1}` : ''}` : '<span class="sub">급식 정보 없음</span>'}</span>`
+    const rows = p.map((x) => {
+      const on = isToday && min >= toMin(x.start) && min < toMin(x.end)
+      return `<tr class="${on ? 'sch-now' : ''}"><td class="sch-n">${x.n}교시</td><td class="sch-t">${esc(x.start)}</td><td><b>${esc(x.subj)}</b>${on ? ' <span class="badge">지금</span>' : ''}</td></tr>`
+    }).join('')
+    const more = `<div class="sch">
+        <div><h3>📅 ${label} 시간표</h3>${rows ? `<table class="sch-table">${rows}</table>` : '<p class="empty">시간표가 비어 있어요</p>'}</div>
+        <div><h3>🍚 ${label} 급식${meal && meal.cal ? ` <span class="sub">${esc(meal.cal)}</span>` : ''}</h3>${meal && meal.dishes.length ? `<ul class="meal">${meal.dishes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="empty">급식 정보가 없어요</p>'}</div>
+      </div>`
+    return `<div class="card sch-card">${fold('schedule', `${label} 시간표 · 급식 ${brief}`, more)}</div>`
   }
   // ☀️ 오늘 날씨 (모두) + 🌬 오늘 환기 안내
   function viewWeather() {
