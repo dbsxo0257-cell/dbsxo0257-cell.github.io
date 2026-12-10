@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#2f9e44" />
+<meta name="theme-color" content="#FBF8F0" />
 <meta name="referrer" content="no-referrer" />
 <title>우리 반 은행</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" />
 <script>
   // ===================== ✏️ 선생님이 고칠 곳 =====================
   // Firebase 「웹 앱 등록」 화면의 firebaseConfig에서 apiKey · projectId를 붙여넣으세요
@@ -161,6 +163,56 @@
   .wx-brief { font-weight: normal; }
   .wx-brief b { font-size: 17px; }
   details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+  /* ===== 디자인 A · 교실 통장 (위쪽 기본 스타일을 덮어써요 · 되돌리려면 이 블록만 지우면 돼요) ===== */
+  :root { --paper: #FBF8F0; --ink: #1E2B3C; --rule: #D8DEE6; --stamp: #C2402F; --in-c: #2F7D4F;
+    --accent: #1E2B3C; --soft: #F1EADB; --line: #D8DEE6; --muted: #5E6B7C; --bad: #C2402F; --serif: 'Gowun Batang', 'Batang', serif; }
+  html, body { background: var(--paper); color: var(--ink); font-family: Pretendard, 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; line-height: 1.6; }
+  :focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+  header { background: var(--paper); color: var(--ink); border-bottom: 2px solid var(--ink); padding: 16px max(24px, calc((100% - 720px) / 2 + 24px)); align-items: baseline; }
+  header h1 { font: 700 22px var(--serif); }
+  header .who { color: var(--muted); opacity: 1; }
+  header button { background: none; color: var(--ink); border: 1px solid var(--ink); border-radius: 6px; }
+  nav { max-width: 720px; padding: 0 16px; gap: 2px; flex-wrap: nowrap; overflow-x: auto; border-bottom: 1px solid var(--rule); }
+  nav button { background: none; border-radius: 0; box-shadow: none; padding: 12px; white-space: nowrap; border-bottom: 3px solid transparent; }
+  nav button.on { color: var(--ink); box-shadow: none; border-bottom-color: var(--stamp); }
+  nav button.job { background: none; color: var(--stamp); }
+  main { max-width: 720px; padding: 0 24px 40px; }
+  .card { background: none; border-radius: 0; box-shadow: none; margin: 0; padding: 22px 0; border-bottom: 1px solid var(--rule); }
+  .card h2 { font: 700 17px/1.4 var(--serif); }
+  .grid { grid-template-columns: 1fr; gap: 0; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  .big, .credit-big, .stock-price { font-family: var(--serif); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .big { font-size: clamp(36px, 9vw, 52px); font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+  .credit-big { font-weight: 700; }
+  .in { color: var(--in-c); } .out { color: var(--stamp); }
+  table { font-variant-numeric: tabular-nums; }
+  td, th { padding: 10px 4px; border-bottom-color: var(--rule); }
+  input, select { border: 1px solid #9AA5B5; border-radius: 6px; background: #FFFDF8; }
+  .primary, .ghost, .seg, .seg button { border-radius: 6px; }
+  .ghost { border-color: var(--ink); background: none; }
+  .badge { color: var(--ink); }
+  .toast { background: var(--ink); }
+  .card.login { max-width: 380px; margin: 48px auto; padding: 28px 24px; border: 2px solid var(--ink); background: #FFFDF8; }
+  .missing-card, .notice-card { background: #F5EDDD; border: 0; border-left: 4px solid var(--stamp); padding: 14px 16px; margin: 16px 0; border-radius: 2px; }
+  .notice-card { border-left-color: var(--ink); }
+  .work-card { border: 0; border-bottom: 1px solid var(--rule); }
+  .work-check { border: 2px solid var(--ink); border-radius: 8px; background: #FFFDF8; }
+  .work-check:hover:not(:disabled) { border-color: var(--ink); background: #F5EDDD; }
+  .work-check .box { border: 2px solid var(--ink); border-radius: 6px; background: #FFFDF8; }
+  .work-check.on { border-color: var(--stamp); background: #F5EDDD; }
+  .work-check.on .box { background: var(--stamp); border-color: var(--stamp); }
+  .use { border-color: var(--rule); background: #FFFDF8; border-radius: 8px; }
+  .use span { color: var(--in-c); } .use:hover:not(:disabled) { border-color: var(--ink); }
+  .pno { border-radius: 8px; }
+  /* 잔액 카드 = 통장 첫 줄 + 도장 */
+  .grid > .bal { grid-column: 1 / -1; position: relative; padding-top: 28px; padding-bottom: 28px; }
+  .bal::after { content: '확인'; position: absolute; right: 4px; top: 22px; width: 76px; height: 76px; display: grid; place-items: center;
+    border: 3px solid var(--stamp); border-radius: 50%; box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px var(--stamp);
+    color: var(--stamp); font: 700 16px var(--serif); transform: rotate(-14deg); opacity: .88; animation: thud .5s .25s cubic-bezier(.2, 1.6, .4, 1) both; pointer-events: none; }
+  @keyframes thud { from { transform: rotate(-14deg) scale(1.8); opacity: 0; } to { transform: rotate(-14deg) scale(1); opacity: .88; } }
+  @media (max-width: 560px) { main { padding: 0 16px 40px; } .bal::after { width: 60px; height: 60px; font-size: 13px; top: 18px; } header { padding-inline: 16px; } }
+  @media (prefers-reduced-motion: reduce) { .bal::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -431,6 +483,14 @@
   function viewHome() {
     const nd = acc.nextPayday
     return `
+    <div class="grid">
+      <div class="card bal"><h2>💳 내 통장</h2><p class="big">${money(acc.balance)}</p>
+        <p class="sub">${acc.deposit ? `🏦 예금 ${money(acc.deposit)} · ` : ''}${stockValue() ? `📈 주식 ${money(stockValue())} · ` : ''}<a href="#" data-go="acct">거래 내역 보기 ›</a></p>
+        ${acc.deposit || stockValue() ? `<p class="wealth">💰 내 재산 <b>${money(acc.balance + (acc.deposit || 0) + stockValue())}</b></p>` : ''}</div>
+      <div class="card"><h2>💼 이번 달 직업</h2>
+        ${acc.job ? `<p class="big" style="font-size:24px">${esc(acc.job)}</p><p class="sub">${esc(acc.jobDesc || '')}${acc.pay ? ` · 월급 ${money(acc.pay)}` : ''}</p>` : '<p class="empty">아직 직업이 없어요</p>'}
+        ${nd ? `<p>💰 다음 월급날 <b>${md(nd)}</b> ${left(nd) === 0 ? '<span class="badge">오늘!</span>' : `<span class="badge">D-${left(nd)}</span>`}</p>` : ''}</div>
+    </div>
     ${viewNotice()}
     ${viewWork()}
     ${(acc.missing || []).length ? `<div class="card missing-card"><h2>📮 아직 안 낸 것 <span class="badge">${acc.missing.length}개</span></h2>
@@ -439,14 +499,6 @@
     ${viewWeather()}
     ${viewSchedule()}
     ${viewTreasury()}
-    <div class="grid">
-      <div class="card"><h2>💳 내 통장</h2><p class="big">${money(acc.balance)}</p>
-        <p class="sub">${acc.deposit ? `🏦 예금 ${money(acc.deposit)} · ` : ''}${stockValue() ? `📈 주식 ${money(stockValue())} · ` : ''}<a href="#" data-go="acct">거래 내역 보기 ›</a></p>
-        ${acc.deposit || stockValue() ? `<p class="wealth">💰 내 재산 <b>${money(acc.balance + (acc.deposit || 0) + stockValue())}</b></p>` : ''}</div>
-      <div class="card"><h2>💼 이번 달 직업</h2>
-        ${acc.job ? `<p class="big" style="font-size:24px">${esc(acc.job)}</p><p class="sub">${esc(acc.jobDesc || '')}${acc.pay ? ` · 월급 ${money(acc.pay)}` : ''}</p>` : '<p class="empty">아직 직업이 없어요</p>'}
-        ${nd ? `<p>💰 다음 월급날 <b>${md(nd)}</b> ${left(nd) === 0 ? '<span class="badge">오늘!</span>' : `<span class="badge">D-${left(nd)}</span>`}</p>` : ''}</div>
-    </div>
     ${viewCredit()}
     <p class="sub" style="text-align:center">선생님 앱에서 ${acc.updatedAt ? new Date(acc.updatedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}에 올린 기록이에요.</p>`
   }
@@ -457,7 +509,7 @@
     const slip = acc.slip
     return `
     <div class="grid">
-      <div class="card"><h2>💳 통장 잔액</h2><p class="big">${money(acc.balance)}</p>
+      <div class="card bal"><h2>💳 통장 잔액</h2><p class="big">${money(acc.balance)}</p>
         ${acc.deposit || stockValue() ? `<p class="sub">${acc.deposit ? `🏦 예금 ${money(acc.deposit)} · ` : ''}${stockValue() ? `📈 주식 ${money(stockValue())} · ` : ''}내 재산 <b>${money(acc.balance + (acc.deposit || 0) + stockValue())}</b></p>` : '<p class="sub">예금 · 주식 없음</p>'}</div>
       ${slip ? `<div class="card"><h2>🧾 ${md(slip.day)} 월급 명세서</h2><table>${slip.lines.map((l) => `<tr><td>${esc(l.memo)}</td><td class="${l.amount < 0 ? 'out' : 'in'}">${l.amount < 0 ? '−' : '+'}${money(Math.abs(l.amount))}</td></tr>`).join('')}<tr><td><b>실수령</b></td><td><b>${money(slip.net)}</b></td></tr></table></div>` : ''}
     </div>
