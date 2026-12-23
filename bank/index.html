@@ -110,6 +110,56 @@
   /* 오늘 내 일 */
   .air { margin-bottom: 12px; }
   .air .sub, .work .sub { display: block; }
+  .grow { display: grid; grid-template-columns: 120px 1fr; gap: 4px 20px; align-items: center; margin: 16px 0; }
+  .grow .job, .grow .sub { margin: 0; }
+  .grow > .btn { justify-self: center; min-height: 32px; padding: 0 12px; font-size: 13px; }
+  .pet { position: relative; width: 120px; height: 112px; transform-origin: 50% 100%; }
+  .grow .pet { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pet > svg { position: absolute; inset: 0; width: 120px; height: 112px; transform-origin: 50% 96%; }
+  .body-box { position: absolute; left: 0; bottom: 0; width: 120px; aspect-ratio: 330 / 308; transform-origin: 50% 97%; animation: breathe 2.6s ease-in-out infinite; }
+  .body-box img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .s2 .body-box { width: 72px; left: 24px; bottom: 30px; animation-name: peek; animation-duration: 4s; }
+  .s3 .body-box { width: 84px; left: 18px; }
+  .eyes_open { animation: blink-open 3.7s step-end infinite; }
+  .eyes_closed { animation: blink-closed 3.7s step-end infinite; }
+  .eyes_closed, .eyes_happy { opacity: 0; }
+  :is(.happy, .hop) :is(.eyes_open, .eyes_closed) { animation: none; opacity: 0; }
+  :is(.happy, .hop) .eyes_happy { opacity: 1; }
+  .popi { --l: 24% 53%; --r: 76% 53%; --f: 1; }
+  .lami { --l: 33% 64%; --r: 53% 65%; --f: 0.55; } /* 옆모습이라 크게 들면 날개가 얼굴을 가려요 */
+  .wing_left { transform-origin: var(--l); animation: flutter-l 7s ease-in-out infinite; }
+  .wing_right { transform-origin: var(--r); }
+  .s0 > svg { animation: wobble 6s ease-in-out infinite; }
+  .s1 > svg { animation: wobble 3.4s ease-in-out infinite; }
+  .hop { animation: hop 0.7s; }
+  .joy { animation: hop 0.7s 0.1s 2; }
+  .hop .wing_left { animation: flap-l 0.7s; } .hop .wing_right { animation: flap-r 0.7s; }
+  .joy .wing_left { animation: flap-l 0.7s 0.1s 2; } .joy .wing_right { animation: flap-r 0.7s 0.1s 2; }
+  .evolve { position: relative; width: 120px; height: 112px; }
+  .evolve > .pet { position: absolute; inset: 0; }
+  .evolve > :first-child { opacity: 0; pointer-events: none; animation: shake 1s ease-in; }
+  .evolve > :last-child { animation: pop 0.5s 0.95s ease-out backwards; }
+  @keyframes breathe { 50% { transform: scale(0.99, 1.02); } }
+  @keyframes peek { 0%, 60%, 100% { transform: translateY(3px); } 75%, 88% { transform: translateY(-2px); } }
+  @keyframes blink-open { 0%, 96% { opacity: 1; } 96.1% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes blink-closed { 0%, 96% { opacity: 0; } 96.1% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes flutter-l { 0%, 86%, 100% { transform: none; } 89%, 95% { transform: rotate(calc(14deg * var(--f))); } 92%, 98% { transform: rotate(calc(-4deg * var(--f))); } }
+  @keyframes wobble { 0%, 78%, 100% { transform: none; } 82%, 90% { transform: rotate(-7deg); } 86%, 94% { transform: rotate(7deg); } }
+  @keyframes hop { 0%, 100% { transform: none; } 16% { transform: scale(1.12, 0.84); } 34% { transform: translateY(-14px) scale(0.93, 1.09); } 52% { transform: translateY(-20px); } 80% { transform: scale(1.1, 0.88); } }
+  @keyframes flap-l { 0%, 100% { transform: none; } 16% { transform: rotate(calc(-18deg * var(--f))); } 34%, 66% { transform: rotate(calc(48deg * var(--f))); } 50% { transform: rotate(calc(18deg * var(--f))); } }
+  @keyframes flap-r { 0%, 100% { transform: none; } 16% { transform: rotate(calc(18deg * var(--f))); } 34%, 66% { transform: rotate(calc(-48deg * var(--f))); } 50% { transform: rotate(calc(-18deg * var(--f))); } }
+  @keyframes shake { 0%, 100% { transform: none; opacity: 1; } 15%, 45%, 75% { transform: rotate(-9deg); opacity: 1; } 30%, 60%, 90% { transform: rotate(9deg) scale(1.04); opacity: 1; } }
+  @keyframes pop { from { transform: scale(0.5); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } }
+  .stamps { display: grid; grid-template-columns: repeat(7, minmax(0, 28px)); gap: 6px; margin: 10px 0 6px; }
+  .stamps i { aspect-ratio: 1; border-radius: 50%; background: var(--quiet); display: grid; place-items: center; color: #fff; }
+  .stamps i.on { background: var(--accent); }
+  .stamps svg { width: 60%; height: 60%; }
+  .snack { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--soft); }
+  .snack .sub { display: block; }
+  .pick { margin-bottom: 16px; }
+  .pick > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .pick button { display: grid; justify-items: center; gap: 8px; padding: 16px 8px 12px; border: 0; border-radius: 12px; background: var(--inner); font: inherit; color: inherit; cursor: pointer; }
+  .pick button:hover { background: var(--quiet); }
   .work { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 12px 16px; border: 0; border-radius: 12px; background: var(--inner); text-align: left; transition: background-color .15s; }
   button.work:hover:not(:disabled) { background: var(--quiet); }
   .work .box { flex: none; width: 28px; height: 28px; border: 2px solid var(--line2); border-radius: 8px; background: #fff; display: grid; place-items: center; color: #fff; }
@@ -203,7 +253,7 @@
     .card { padding: 20px; }
   }
   @media (max-width: 379px) { nav button { padding: 0 5px; } .sch { gap: 16px; } }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -538,6 +588,7 @@
   }
   function bindHome() {
     document.querySelectorAll('[data-go]').forEach((a) => (a.onclick = () => go(a.dataset.go)))
+    bindPet()
     const box = $('#work-box')
     if (!box) return
     box.onclick = async () => {
@@ -550,7 +601,9 @@
         box.disabled = true
         try {
           await createAt('/work/' + workId(), { uid: S.uid, no: S.no, ...todayParts() })
-          toast('오늘 일을 체크했어요')
+          const a = growNow(false), b = growNow(true)
+          petMove = a && stageOf(b.total) > stageOf(a.total) ? 'grow' : 'joy'
+          toast(b && b.stamps === 7 ? `${b.run}일 연속이에요. 간식 교환권을 받았어요` : a && stageOf(b.total) > stageOf(a.total) && PETS[localStorage.getItem(petKey())] ? `${PETS[localStorage.getItem(petKey())]}가 자랐어요` : '오늘 일을 체크했어요')
         } catch (err) {
           toast(err.status === 403 ? '오늘 날짜에만 체크할 수 있어요. 기기 날짜를 확인해 주세요' : err.status === 409 || /ALREADY_EXISTS|FAILED_PRECONDITION/.test(err.code) ? '이미 체크했어요' : '체크하지 못했어요: ' + err.message, 4000)
         }
@@ -581,7 +634,62 @@
     else box = `<button class="work ${done ? 'on' : ''}" id="work-box" aria-pressed="${done}">${done ? inner('오늘 일을 했어요', '잘못 눌렀으면 다시 눌러 취소해요') : inner('오늘 일을 했으면 눌러요', '')}</button>`
     const w = cls && cls.weather
     const air = acc.air && !rest && w && w.vent ? `<p class="air">${esc(w.vent.text)}${sub(`미세먼지 ${esc(w.pm10g)} · 초미세먼지 ${esc(w.pm25g)}`)}</p>` : ''
-    return card('오늘 내 일', md(todayKey()), air + box + viewWorkMonth())
+    return card('오늘 내 일', md(todayKey()), viewPet(done && !rest) + air + box + viewWorkMonth())
+  }
+
+  // ---------- 성실 도장 · 자라는 캐릭터 · 간식 교환권 ----------
+  // 세는 것은 선생님 앱(work.js growOf)이 하고, 여기서는 오늘 체크만 바로 더해요
+  const PETS = { popi: '포삐', lami: '라미' }
+  const STAGES = [[0, '알'], [5, '금 간 알'], [10, '아기'], [25, '어린이'], [50, '다 자란']] // [일한 날, 이름]
+  const petKey = () => 'pet:' + S.uid // 고른 친구는 이 기기에만 저장해요
+  function growNow(done) {
+    const g = acc.grow
+    if (!g) return null
+    const b = g.date === todayKey() ? g.before : g.now
+    const run = done && todayKey() >= g.from ? b.run + 1 : b.run
+    const got = b.got + (run > b.run && run % 7 === 0 ? 1 : 0)
+    return { total: b.total + (done ? 1 : 0), run, left: Math.max(0, got - g.used), stamps: done && run && run % 7 === 0 ? 7 : run % 7 }
+  }
+  const stageOf = (total) => STAGES.filter(([n]) => total >= n).length - 1
+  // 알 → 금 간 알 → 껍데기 속 아기 → 작은 모습 → 다 자란 모습
+  const EGG = 'M60 14C82 14 98 50 98 72C98 94 82 108 60 108S22 94 22 72C22 50 38 14 60 14Z'
+  let petMove = '' // 방금 체크했을 때 한 번만: 'joy' 폴짝 · 'grow' 자라기
+  const PET_PARTS = { popi: ['foot_left', 'foot_right', 'wing_left', 'wing_right', 'body'], lami: ['wing_right', 'foot_left', 'foot_right', 'body', 'wing_left'] } // 뒤 → 앞
+  function petArt(p, stage, happy, move = '') {
+    const c = p === 'popi' ? ['#fbe7ae', '#f3c06a'] : ['#dcf07a', '#8fc93a']
+    const spots = `<g fill="${c[1]}"><circle cx="44" cy="58" r="6"/><circle cx="76" cy="46" r="5"/><circle cx="72" cy="86" r="7"/><circle cx="38" cy="84" r="4"/></g>`
+    const svg = (body) => `<svg viewBox="0 0 120 112" aria-hidden="true">${body}</svg>`
+    const line = 'stroke="#3b2f26" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"'
+    const part = (n) => `<img class="${n}" src="pet/${p}-${n}.webp" alt="" />`
+    const img = `<div class="body-box ${p}">${[...PET_PARTS[p], 'eyes_open', 'eyes_closed', 'eyes_happy'].map(part).join('')}</div>`
+    const cls = `pet s${stage} ${happy ? 'happy' : ''} ${move}`
+    if (stage < 2) return `<div class="${cls}">${svg(`<path d="${EGG}" fill="${c[0]}"/>${spots}<path d="${EGG}" fill="none" ${line}/>${stage ? `<path d="M23 62L38 54L48 66L60 52L72 66L82 54L97 62" fill="none" ${line}/>` : ''}`)}</div>`
+    if (stage === 2) return `<div class="${cls}">${img}${svg(`<path d="M22 72L36 62L48 74L60 62L72 74L84 62L98 72C98 94 82 108 60 108S22 94 22 72Z" fill="${c[0]}" ${line}/><g fill="${c[1]}"><circle cx="72" cy="90" r="6"/><circle cx="42" cy="86" r="4"/></g>`)}</div>`
+    return `<div class="${cls}">${img}</div>`
+  }
+  function viewPet(done) {
+    const g = growNow(done)
+    if (!g) return ''
+    const p = localStorage.getItem(petKey())
+    const stage = stageOf(g.total)
+    if (!PETS[p]) return `<div class="pick"><p>함께 자랄 친구를 골라요</p><div>${Object.entries(PETS).map(([k, n]) => `<button data-pet="${k}">${petArt(k, 4)}<b>${n}</b></button>`).join('')}</div></div>`
+    const next = STAGES[stage + 1]
+    const move = petMove
+    petMove = ''
+    const art = move === 'grow' ? `<div class="evolve">${petArt(p, stage - 1, false)}${petArt(p, stage, done)}</div>` : petArt(p, stage, done, move)
+    const name = stage < 2 ? `${PETS[p]}의 ${STAGES[stage][1]}` : `${STAGES[stage][1]} ${PETS[p]}`
+    return `<div class="grow">${art}<div>
+      <p class="job">${name}</p><p class="sub">${next ? `${next[0] - g.total}일 더 일하면 자라요` : `모두 ${g.total}일 일했어요`}</p>
+      <div class="stamps" role="img" aria-label="연속 도장 7칸 중 ${g.stamps}칸">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<i class="${n <= g.stamps ? 'on' : ''}">${n <= g.stamps ? icon('check') : ''}</i>`).join('')}</div>
+      <p class="sub">${g.stamps === 7 ? `${g.run}일 연속, 교환권을 받았어요` : `${g.run ? `${g.run}일 연속, ` : '간식 '}교환권까지 ${7 - g.stamps}일`}</p>
+      </div><button class="btn gray" id="pet-re">친구 바꾸기</button></div>
+      ${g.left ? `<p class="snack"><b>간식 교환권 ${g.left}장</b>${sub('선생님께 보여 주고 간식을 받아요')}</p>` : ''}`
+  }
+  function bindPet() {
+    // 누르면 폴짝
+    document.querySelectorAll('.grow .pet').forEach((el) => (el.onclick = () => { el.classList.remove('hop', 'joy'); void el.offsetWidth; el.classList.add('hop'); clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('hop'), 750) }))
+    document.querySelectorAll('[data-pet]').forEach((b) => (b.onclick = () => { localStorage.setItem(petKey(), b.dataset.pet); render() }))
+    if ($('#pet-re')) $('#pet-re').onclick = () => { localStorage.setItem(petKey(), localStorage.getItem(petKey()) === 'popi' ? 'lami' : 'popi'); render() }
   }
   // 이번 달 현황: 평일 달력 (오늘 칸은 지금 체크한 그대로)
   function viewWorkMonth() {
