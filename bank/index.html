@@ -154,8 +154,9 @@
   .stamps i { aspect-ratio: 1; border-radius: 50%; background: var(--quiet); display: grid; place-items: center; color: #fff; }
   .stamps i.on { background: var(--accent); }
   .stamps svg { width: 60%; height: 60%; }
-  .snack { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--soft); }
+  .snack { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: var(--soft); }
   .snack .sub { display: block; }
+  .snack .btn { flex: none; }
   .pick { margin-bottom: 16px; }
   .pick > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
   .pick button { display: grid; justify-items: center; gap: 8px; padding: 16px 8px 12px; border: 0; border-radius: 12px; background: var(--inner); font: inherit; color: inherit; cursor: pointer; }
@@ -624,7 +625,7 @@
   }
   // 오늘 내 일 (오늘만 체크 · 오늘 안에만 취소) + 이번 달 현황
   function viewWork() {
-    if (!acc.job) return ''
+    if (!acc.job) { const g = growNow(false), s = g && viewSnack(g); return s ? card('간식 교환권', '', s) : '' }
     const rest = restToday()
     const done = Boolean(workDoc)
     const inner = (title, text) => `<span class="box">${done ? icon('check') : ''}</span><span><b>${title}</b>${sub(text)}</span>`
@@ -683,9 +684,29 @@
       <div class="stamps" role="img" aria-label="연속 도장 7칸 중 ${g.stamps}칸">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<i class="${n <= g.stamps ? 'on' : ''}">${n <= g.stamps ? icon('check') : ''}</i>`).join('')}</div>
       <p class="sub">${g.stamps === 7 ? `${g.run}일 연속, 교환권을 받았어요` : `${g.run ? `${g.run}일 연속, ` : '간식 '}교환권까지 ${7 - g.stamps}일`}</p>
       </div><button class="btn gray" id="pet-re">친구 바꾸기</button></div>
-      ${g.left ? `<p class="snack"><b>간식 교환권 ${g.left}장</b>${sub('선생님께 보여 주고 간식을 받아요')}</p>` : ''}`
+      ${viewSnack(g)}`
+  }
+  // 간식 교환권: 가게 신청과 같은 길로 보내요 (물건 id만 달라요) · 신청해 둔 것은 빼고 보여요
+  const SNACK = '__snack__'
+  const isSnack = (r) => r.itemId === SNACK
+  const buyName = (r) => (isSnack(r) ? '간식 교환권' : esc(r.name) + times(r))
+  const buyPrice = (r) => (isSnack(r) ? '교환권 1장' : money(r.total))
+  const heldSnack = () => myReqs.filter((r) => isSnack(r) && ['pending', 'approved'].includes(r.status)).length
+  function viewSnack(g) {
+    const held = heldSnack(), can = Math.max(0, g.left - held)
+    if (!can && !held) return ''
+    return `<div class="snack"><div><b>${can ? `간식 교환권 ${can}장` : '간식을 신청했어요'}</b>${sub(held ? `신청한 ${held}장은 사장님께 받아요` : '가게 사장님께 받아요')}</div>${can ? '<button class="btn" id="snack-go">바꾸기</button>' : '<button class="btn gray" data-go="shop">신청 보기</button>'}</div>`
   }
   function bindPet() {
+    if ($('#snack-go')) $('#snack-go').onclick = async () => {
+      if (!(await ask('간식으로 바꿀까요?', '교환권 1장을 써요', '신청'))) return
+      if ($('#snack-go')) $('#snack-go').disabled = true
+      try {
+        await create('requests', { uid: S.uid, no: S.no, tab: 'shop', type: 'buy', itemId: SNACK, name: '간식 교환권', qty: 1, price: 0, total: 0, status: 'pending', createdAt: new Date().toISOString() })
+        toast('신청했어요. 가게 사장님께 가 보세요')
+      } catch (err) { toast('신청하지 못했어요: ' + err.message, 4000) }
+      await load(true)
+    }
     // 누르면 폴짝
     document.querySelectorAll('.grow .pet').forEach((el) => (el.onclick = () => { el.classList.remove('hop', 'joy'); void el.offsetWidth; el.classList.add('hop'); clearTimeout(el.t); el.t = setTimeout(() => el.classList.remove('hop'), 750) }))
     document.querySelectorAll('[data-pet]').forEach((b) => (b.onclick = () => { localStorage.setItem(petKey(), b.dataset.pet); render() }))
@@ -911,7 +932,7 @@
         return li(esc(i.name), `${money(i.price)}${has && i.stock > 0 ? ` · ${i.stock}개 남음` : ''}`, has && i.stock <= 0 ? '<span class="st">다 팔렸어요</span>' : `<input class="q" type="number" min="1" max="${has ? i.stock : 99}" value="1" data-q="${esc(i.id)}" aria-label="${esc(i.name)} 몇 개" /><button class="btn" data-buy="${esc(i.id)}">신청</button>`)
       }), '아직 가게에 물건이 없어요'))}
     </div><div>
-      ${card('내 신청', '', listOf(myReqs.filter((r) => r.type === 'buy').slice(0, 30).map((r) => li(esc(r.name) + times(r), `${money(r.total)} · ${timeOf(r.createdAt)}${why(r, 'failed', 'refunded')}`, chip(r.status) + cancelBtn(r))), '아직 신청이 없어요'))}
+      ${card('내 신청', '', listOf(myReqs.filter((r) => r.type === 'buy').slice(0, 30).map((r) => li(buyName(r), `${buyPrice(r)} · ${timeOf(r.createdAt)}${why(r, 'failed', 'refunded')}`, chip(r.status) + cancelBtn(r))), '아직 신청이 없어요'))}
     </div></div>`
   }
   function bindShop() {
@@ -940,6 +961,8 @@
   const balOf = (r) => (sums[r.uid] ? sums[r.uid].balance : null)
   const isShort = (r, need) => Boolean(need) && balOf(r) !== null && balOf(r) < need
   const balText = (r, need) => (balOf(r) === null ? '잔액 모름' : isShort(r, need) ? `<span class="bad">잔액이 모자라요 (${money(balOf(r))})</span>` : `잔액 ${money(balOf(r))}`)
+  // 그 친구의 남은 교환권에서, 이미 승인했지만 아직 안 줄어든 것을 빼고 봐요
+  const noSnack = (r) => { const s = sums[r.uid]; return Boolean(s) && 'snack' in s && s.snack - jobReqs.filter((x) => x.uid === r.uid && isSnack(x) && x.status === 'approved').length <= 0 }
   function bindDecide() {
     const decide = async (id, status) => {
       try {
@@ -956,9 +979,9 @@
     const wait = others.filter((r) => r.status === 'pending').sort(byOld)
     const doneList = others.filter((r) => r.status !== 'pending').slice(0, 30)
     return `${waitSay(wait.length)}<div class="cols"><div>
-      ${card('구매 신청', '', listOf(wait.map((r) => li(`${r.no}번 · ${esc(r.name)}${times(r)}`, `${money(r.total)} · ${balText(r, r.total)}`, okNo(r, isShort(r, r.total)))), '새 신청이 오면 여기에 보여요'))}
+      ${card('구매 신청', '', listOf(wait.map((r) => isSnack(r) ? li(`${r.no}번 · ${buyName(r)}`, noSnack(r) ? '<span class="bad">남은 교환권이 없어요</span>' : '간식을 주고 승인해요', okNo(r, noSnack(r))) : li(`${r.no}번 · ${esc(r.name)}${times(r)}`, `${money(r.total)} · ${balText(r, r.total)}`, okNo(r, isShort(r, r.total)))), '새 신청이 오면 여기에 보여요'))}
     </div><div>
-      ${card('처리한 신청', '', listOf(doneList.map((r) => li(`${r.no}번 · ${esc(r.name)}${times(r)}`, `${money(r.total)} · ${timeOf(r.decidedAt || r.createdAt)}${why(r, 'failed')}`, chip(r.status))), '아직 없어요'))}
+      ${card('처리한 신청', '', listOf(doneList.map((r) => li(`${r.no}번 · ${buyName(r)}`, `${buyPrice(r)} · ${timeOf(r.decidedAt || r.createdAt)}${why(r, 'failed')}`, chip(r.status))), '아직 없어요'))}
     </div></div>`
   }
 
