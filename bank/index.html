@@ -229,6 +229,26 @@
   .post .ok { background: var(--soft); border-color: var(--soft); color: var(--accent); }
   .post button:disabled { background: var(--inner); border-color: var(--inner); color: #7d8794; text-decoration: line-through; }
 
+  /* 단원평가 */
+  .solve { max-width: 760px; margin: 0 auto; display: grid; gap: 16px; }
+  .q-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .q-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+  .q-nums button { height: 44px; padding: 0; border: 2px solid var(--line2); border-radius: 10px; background: #fff; font-weight: 500; }
+  .q-nums .did { background: var(--soft); border-color: var(--soft); color: var(--accent); }
+  .q-nums .on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .q-text { font-size: 22px; line-height: 34px; font-weight: 500; margin-bottom: 20px; white-space: pre-wrap; }
+  .q-pick { display: grid; gap: 8px; }
+  .q-pick button { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 16px; border: 2px solid var(--inner); border-radius: 12px; background: var(--inner); text-align: left; font-size: 18px; line-height: 28px; }
+  .q-pick i { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; font-style: normal; font-size: 15px; text-align: center; }
+  .q-pick .on { background: var(--soft); border-color: var(--accent); font-weight: 500; }
+  .q-pick .on i { background: var(--accent); color: #fff; }
+  input.q-in { height: 60px; font-size: 20px; padding: 0 16px; }
+  .q-move { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .q-move .btn { height: 56px; font-size: 17px; }
+  .q-res { margin: 0; padding: 0; list-style: none; }
+  .q-res li { padding: 12px 0; border-top: 1px solid var(--line); }
+  .q-res .sub { margin-top: 4px; }
+
   /* 로그인 · 확인 창 · 알림 */
   .login { max-width: 400px; margin: 40px auto; padding: 32px 24px 24px; }
   .login .say { margin: 0 0 24px; font-size: 26px; line-height: 38px; }
@@ -420,6 +440,7 @@
   let cls = null, me = null, acc = null, taxDoc = null, lendDoc = null, postDoc = null
   let myReqs = [], jobReqs = [], sums = {}
   let workDoc = undefined // 오늘 내 일 체크 (undefined = 아직 모름 · null = 안 함)
+  let quizzes = [], sentQuiz = {} // 지금 풀 수 있는 단원평가 · 이미 낸 것
   let tab = 'home'
   // 확인 창이 떠 있거나 칸에 적는 중이면, 저절로 새로 그리지 않아요 (적던 것이 지워지지 않게)
   const typing = () => $('#ask').open || [...document.querySelectorAll('#main input')].some((i) => i === document.activeElement || i.value !== i.defaultValue)
@@ -429,6 +450,8 @@
       ;[cls, me, acc] = await Promise.all([get(''), get(`/members/${S.uid}`), get(`/accounts/${S.uid}`)])
       myReqs = await findRequests('uid', S.uid).catch(() => [])
       workDoc = acc && acc.job ? await get('/work/' + workId()).catch(() => undefined) : undefined
+      quizzes = await list('quizzes').catch(() => [])
+      sentQuiz = Object.fromEntries(await Promise.all(quizzes.map(async (q) => [q.id, Boolean(await get(`/answers/${S.uid}_${q.id}`).catch(() => null))])))
       if (me && (me.tab === 'shop' || me.tab === 'bank')) {
         // 가게 관리 · 예금 관리: 맡은 신청 + 친구들 잔액 · 예금
         jobReqs = await findRequests('tab', me.tab).catch(() => [])
@@ -549,6 +572,7 @@
 
   const VIEWS = {
     home: [viewHome, bindHome], acct: [viewAccount], shop: [viewShop, bindShop], dep: [viewDeposit, bindDeposit], rent: [viewRent, bindRent], stock: [viewStock, bindStock],
+    quiz: [viewQuiz, bindQuiz],
     'job-shop': [viewShopAdmin, bindDecide], 'job-bank': [viewBankAdmin, bindBankAdmin], 'job-tax': [viewTax, bindTax], 'job-lend': [viewLendAdmin, bindLendAdmin], 'job-post': [viewPost, bindPost]
   }
   function render() {
@@ -557,6 +581,7 @@
     $('#out').hidden = false
     const tabs = [['home', '홈'], ['acct', '통장'], ['shop', '가게'], ['dep', '은행'], ['rent', '대여']]
     if (cls && cls.stock && cls.stock.on) tabs.push(['stock', '주식'])
+    if (quizzes.length || (acc && acc.quiz && acc.quiz.length)) tabs.splice(1, 0, ['quiz', '단원평가'])
     if (me && me.tab && JOB_TABS[me.tab]) tabs.push(['job-' + me.tab, JOB_TABS[me.tab]])
     if (!tabs.some(([id]) => id === tab)) tab = 'home'
     $('#nav').hidden = false
@@ -580,7 +605,7 @@
       <section class="card bal"><p>통장에<br><b>${money(acc.balance)}</b> 있어요</p>
         ${parts.length ? `<ul>${[...parts, ['모두 더하면', wealth()]].map(([k, v]) => `<li><span>${k}</span>${money(v)}</li>`).join('')}</ul>` : ''}
         <button class="btn" data-go="acct">거래 내역</button></section>
-      ${viewNotice()}${viewWork()}${viewMissing()}
+      ${viewQuizCall()}${viewNotice()}${viewWork()}${viewMissing()}
     </div><div>
       ${card('이번 달 직업', '', acc.job ? `<p class="job">${esc(acc.job)}</p><p class="sub">${esc(acc.jobDesc || '')}</p>
         ${acc.pay || nd ? `<ul class="list">${acc.pay ? li('월급', '', money(acc.pay)) : ''}${nd ? li('다음 월급날', '', `${md(nd)} <span class="st">${dday(nd)}</span>`) : ''}</ul>` : ''}` : '<p class="empty">아직 직업이 없어요</p>')}
@@ -953,6 +978,78 @@
     bindCancel()
   }
 
+  // ---------- 단원평가 ----------
+  // 정답은 여기에 없어요. 답만 내고, 채점한 결과는 선생님이 보여 줄 때 내 통장 문서(acc.quiz)로 와요
+  let quizAt = null // 지금 푸는 문제 { id, n }
+  const draftKey = (id) => `quiz:${S.uid}:${id}` // 쓰던 답은 낼 때까지 이 기기에만
+  function draftOf(q) {
+    let a = []
+    try { a = JSON.parse(localStorage.getItem(draftKey(q.id)) || '[]') } catch { a = [] }
+    return q.items.map((_, i) => (Array.isArray(a) && typeof a[i] === 'string' ? a[i] : ''))
+  }
+  const quizNow = () => quizAt && quizzes.find((q) => q.id === quizAt.id && !sentQuiz[q.id])
+  function viewQuizCall() {
+    const n = quizzes.filter((q) => !sentQuiz[q.id])
+    return n.length ? card('단원평가', '', listOf(n.map((q) => li(esc(q.name), `${q.items.length}문제`, '<button class="btn" data-go="quiz">풀러 가기</button>')))) : ''
+  }
+  function viewQuiz() {
+    const q = quizNow()
+    if (q) return viewSolve(q)
+    const done = acc.quiz || []
+    const todo = quizzes.filter((x) => !sentQuiz[x.id])
+    return `${say(todo.length ? `풀 단원평가가 <em>${todo.length}개</em> 있어요` : quizzes.length ? '답을 모두 냈어요' : '채점한 결과예요', quizzes.length && !todo.length ? '선생님이 결과를 보여 주면 여기에 나와요' : '')}
+    <div class="cols">${quizzes.length ? `<div>${card('풀 평가', '', listOf(quizzes.map((x) => li(esc(x.name), `${x.items.length}문제`, sentQuiz[x.id] ? '<span class="st go">냈어요</span>' : `<button class="btn" data-solve="${esc(x.id)}">${draftOf(x).some(Boolean) ? '이어서 풀기' : '풀기'}</button>`))))}</div>` : ''}
+    ${done.length ? `<div>${done.map((r) => card(esc(r.name), '', `<p class="big"><span class="num">${r.items.length}문제 중 ${r.score}문제</span> 맞았어요</p>
+      ${fold('quiz-' + esc(r.id), '<span class="sum-s">정답과 풀이</span>', `<ol class="q-res">${r.items.map((x, i) => `<li><p><b>${i + 1}.</b> ${esc(x.q)}</p>
+        <p class="${x.ok ? 'go' : 'bad'}">${x.ok ? '맞았어요' : '틀렸어요'} · 내 답: ${x.mine ? esc(x.mine) : '안 풀었어요'}</p>${x.ok ? '' : `<p>정답: <b>${esc(x.answer)}</b></p>`}${x.why ? `<p class="sub">${esc(x.why)}</p>` : ''}</li>`).join('')}</ol>`)}`)).join('')}</div>` : ''}</div>`
+  }
+  function viewSolve(q) {
+    const a = draftOf(q), last = q.items.length - 1
+    const n = (quizAt.n = Math.min(quizAt.n, last)), it = q.items[n]
+    return `<div class="solve"><p class="q-top"><b>${esc(q.name)}</b><button class="btn gray" id="q-exit">나가기</button></p>
+      <div class="q-nums">${a.map((v, i) => `<button data-qn="${i}" class="${v ? 'did' : ''} ${i === n ? 'on' : ''}" ${i === n ? 'aria-current="true"' : ''} aria-label="${i + 1}번${v ? '' : ', 안 풂'}">${i + 1}</button>`).join('')}</div>
+      <section class="card"><p class="q-text"><b>${n + 1}.</b> ${esc(it.q)}</p>
+        ${it.choices ? `<div class="q-pick">${it.choices.map((c, k) => `<button data-pick="${k}" class="${a[n] === String(k) ? 'on' : ''}" aria-pressed="${a[n] === String(k)}"><i>${k + 1}</i><span>${esc(c)}</span></button>`).join('')}</div>`
+          : `<input id="q-in" class="q-in" maxlength="60" autocomplete="off" placeholder="답을 적어요" aria-label="${n + 1}번 답" value="${esc(a[n])}" />`}
+      </section>
+      <div class="q-move"><button class="btn gray" data-qn="${n - 1}" ${n ? '' : 'disabled'}>이전</button>
+        ${n < last ? `<button class="btn" data-qn="${n + 1}">다음</button>` : '<button class="btn" id="q-send">답 내기</button>'}</div></div>`
+  }
+  function bindQuiz() {
+    document.querySelectorAll('[data-solve]').forEach((b) => (b.onclick = () => {
+      const q = quizzes.find((x) => x.id === b.dataset.solve)
+      quizAt = { id: q.id, n: Math.max(0, draftOf(q).indexOf('')) }
+      go('quiz')
+    }))
+    const q = quizNow()
+    if (!q) return
+    const save = (v) => { const a = draftOf(q); a[quizAt.n] = v; localStorage.setItem(draftKey(q.id), JSON.stringify(a)) }
+    const input = $('#q-in')
+    document.querySelectorAll('[data-qn]').forEach((b) => (b.onclick = () => { quizAt.n = Number(b.dataset.qn); go('quiz') }))
+    document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { save(draftOf(q)[quizAt.n] === b.dataset.pick ? '' : b.dataset.pick); render() }))
+    $('#q-exit').onclick = () => { quizAt = null; go('quiz') }
+    if (input) {
+      input.oninput = () => save(input.value.trim())
+      input.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) (document.querySelector('.q-move [data-qn]:last-child') || $('#q-send')).click() }
+    }
+    if ($('#q-send')) $('#q-send').onclick = async () => {
+      const a = draftOf(q), miss = a.map((v, i) => (v ? 0 : i + 1)).filter(Boolean)
+      if (!(await ask('답을 낼까요?', `${miss.length ? `안 푼 문제가 있어요: ${miss.join(', ')}번\n` : ''}한 번 내면 고칠 수 없어요`, '답 내기'))) return
+      if ($('#q-send')) $('#q-send').disabled = true
+      try {
+        await createAt(`/answers/${S.uid}_${q.id}`, { uid: S.uid, quiz: q.id, a })
+        localStorage.removeItem(draftKey(q.id))
+        quizAt = null
+        toast('답을 냈어요')
+      } catch (err) {
+        // 쓰던 답은 그대로 남아 있어요
+        toast(err.status === 409 || /ALREADY_EXISTS|FAILED_PRECONDITION/.test(err.code) ? '이미 답을 냈어요' : err.status === 403 ? '지금은 낼 수 없어요. 선생님께 말씀드려요' : '내지 못했어요. 인터넷을 보고 다시 눌러요', 4000)
+      }
+      await load(true)
+      if ($('#q-send')) $('#q-send').disabled = false
+    }
+  }
+
   // ---------- 승인하는 직업 (가게 · 예금 · 대여) ----------
   const waitSay = (n) => say(n ? `승인할 신청이 <em>${n}건</em> 있어요` : '기다리는 신청이 없어요', '내 신청은 여기에 안 보여요')
   const byOld = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt))
@@ -1237,7 +1334,7 @@
 
   // 1분마다 · 다시 볼 때 새로 불러오기 (가게 · 예금처럼 바로 바뀌는 화면은 20초마다)
   setInterval(() => S && load(true, true), 60000)
-  setInterval(() => S && tab !== 'home' && tab !== 'acct' && load(true, true), 20000)
+  setInterval(() => S && tab !== 'home' && tab !== 'acct' && tab !== 'quiz' && load(true, true), 20000)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && S && load(true, true))
   if (S) load(); else showLogin()
 </script>
